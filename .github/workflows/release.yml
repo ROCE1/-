@@ -102,7 +102,7 @@ jobs:
         shell: pwsh
         run: |
           node scripts/write-web-version.mjs
-          npx cap sync android *> android-sync.log
+          node node_modules/@capacitor/cli/bin/capacitor sync android *> android-sync.log
           cd android
           .\gradlew.bat assembleRelease --no-daemon *> ..\android.log
           $code = $LASTEXITCODE
