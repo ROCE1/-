@@ -309,6 +309,53 @@ async function main() {
     await waitFor(() => evaluate(`!document.querySelector('.group-daily .task-notes.open')`), { label: '备注收起' })
     check('再点一次能收起备注', true)
 
+    // 左滑删除：滑开后删除键要露出来（0.10.0 回归过：swiping 类没加上 → 按钮一直透明）
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    const swipeState = await evaluate(`
+      (() => {
+        const row = Array.from(document.querySelectorAll('.group-daily .task')).find((r) => r.innerText.includes('喝水'))
+        const wrap = row.parentElement
+        const fire = (type, x) => {
+          const touch = new Touch({ identifier: 7, target: row, clientX: x, clientY: 200 })
+          row.dispatchEvent(new TouchEvent(type, {
+            touches: type === 'touchend' ? [] : [touch],
+            targetTouches: type === 'touchend' ? [] : [touch],
+            changedTouches: [touch],
+            bubbles: true,
+            cancelable: true,
+          }))
+        }
+        fire('touchstart', 300)
+        fire('touchmove', 200)
+        fire('touchend', 200)
+        // opacity 有 0.12s 过渡，等它跑完再读计算样式
+        return new Promise((resolve) => {
+          setTimeout(() => {
+            const del = wrap.querySelector('.task-delete')
+            const style = getComputedStyle(del)
+            resolve({
+              transform: row.style.transform,
+              swiping: wrap.classList.contains('swiping'),
+              opacity: style.opacity,
+              pointer: style.pointerEvents,
+            })
+          }, 250)
+        })
+      })()
+    `)
+    check('左滑后删除键露出', swipeState.swiping && swipeState.opacity === '1' && swipeState.pointer !== 'none', JSON.stringify(swipeState))
+    check('左滑后任务行确实位移', /-96px/.test(swipeState.transform), swipeState.transform)
+
+    await evaluate(`
+      (() => {
+        const wrap = Array.from(document.querySelectorAll('.group-daily .task-wrap')).find((w) => w.innerText.includes('喝水'))
+        wrap.querySelector('.task-delete').click()
+      })()
+    `)
+    await waitFor(() => evaluate(`!document.querySelector('.group-daily .task-title')?.textContent?.includes('喝水' ) && !document.body.innerText.includes('喝水')`), { label: '左滑删除' })
+    check('点删除能删掉任务', true)
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
     // 繁忙 / 空闲切换（顺手给统计页造一条 session）
     await evaluate(`document.querySelector('#busy-toggle').click()`)
     await waitFor(() => evaluate(`document.querySelector('#busy-toggle').textContent === '繁忙中'`), { label: '切到繁忙' })

@@ -189,7 +189,8 @@ function attachSwipe(row) {
   let dx = 0
   let tracking = false
   let opened = false
-  const wrap = row.parentElement
+  // 注意：attachSwipe() 是在 wrap.append(row) 之前调的，父节点要等事件触发时再取
+  const wrapOf = () => row.parentElement
 
   row.addEventListener(
     'touchstart',
@@ -199,7 +200,7 @@ function attachSwipe(row) {
       startY = touch.clientY
       dx = opened ? -96 : 0
       tracking = true
-      wrap?.classList.add('swiping')
+      wrapOf()?.classList.add('swiping')
     },
     { passive: true },
   )
@@ -213,7 +214,7 @@ function attachSwipe(row) {
       const moveY = touch.clientY - startY
       if (Math.abs(moveY) > Math.abs(moveX) + 4) {
         tracking = false
-        wrap?.classList.remove('swiping')
+        wrapOf()?.classList.remove('swiping')
         return
       }
       dx = Math.max(-96, Math.min(0, moveX))
@@ -227,7 +228,7 @@ function attachSwipe(row) {
     tracking = false
     opened = dx < -48
     row.style.transform = `translateX(${opened ? -96 : 0}px)`
-    if (!opened) wrap?.classList.remove('swiping')
+    if (!opened) wrapOf()?.classList.remove('swiping')
   })
 }
 
