@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>A · 纸感 Paper</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body {
+    background: #F7F4EC;
+    background-image: radial-gradient(520px 280px at 85% -8%, #EFE8D8 0%, rgba(247,244,236,0) 70%);
+    color: #22262C;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex; flex-direction: column; position: relative;
+  }
+  .top { padding: 26px 20px 8px; display: flex; align-items: flex-start; justify-content: space-between; }
+  .date { font-family: Georgia, "SimSun", serif; font-size: 25px; letter-spacing: .3px; line-height: 1.15; }
+  .date small { font: 12px/1 "Segoe UI", "Microsoft YaHei", sans-serif; color: #8D8777; margin-left: 8px; letter-spacing: 0; }
+  .sub { margin-top: 8px; font-size: 12.5px; color: #8D8777; letter-spacing: .2px; }
+  .state { border: 1px solid #E6DFCE; background: #FFFDF8; color: #8D8777; border-radius: 999px; padding: 7px 15px; font-size: 12.5px; }
+  main { flex: 1; padding: 8px 16px 0; overflow: hidden; }
+  .group { margin-bottom: 15px; }
+  .gh { display: flex; align-items: center; gap: 7px; margin: 0 3px 7px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .gt { font-size: 12px; letter-spacing: 3px; color: var(--c); font-weight: 600; }
+  .gc { font-size: 11px; color: #A39C8A; }
+  .sort { margin-left: auto; font-size: 11.5px; color: #8D8777; border: 1px solid #E6DFCE; border-radius: 999px; padding: 3px 12px; background: #FFFDF8; }
+  .task { display: flex; gap: 11px; align-items: flex-start; background: #FFFDF8; border: 1px solid #E9E2D2; border-left: 3px solid var(--c); border-radius: 14px; padding: 12px 13px; margin-bottom: 7px; box-shadow: 0 1px 2px rgba(60,50,20,.04); }
+  .check { flex: none; width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid #CCC4B0; margin-top: 2px; }
+  .tt { font-size: 14.5px; font-weight: 600; line-height: 1.45; letter-spacing: .2px; }
+  .meta { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; align-items: center; }
+  .chip { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: #F3EEE1; color: #8D8777; font-variant-numeric: tabular-nums; }
+  .chip.red { color: #B23A2A; background: rgba(192,71,43,.09); }
+  .chip.green { color: #2F6B5F; background: rgba(47,107,95,.09); }
+  .chip.blue { color: #3D5A80; background: rgba(61,90,128,.09); }
+  .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; border: 1px solid #DCD4C2; color: #9A9382; }
+  .done .tt { color: #A39C8A; text-decoration: line-through; }
+  .done .check { background: var(--c); border-color: var(--c); }
+  .tabs { display: flex; border-top: 1px solid #E6DFCE; background: #FBF8F1; padding: 0 6px; height: 66px; align-items: flex-start; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 10px; font-size: 10.5px; color: #A39C8A; letter-spacing: 1px; position: relative; }
+  .tab svg { width: 21px; height: 21px; stroke: #A39C8A; fill: none; stroke-width: 1.6; }
+  .tab.on { color: #2F6B5F; }
+  .tab.on svg { stroke: #2F6B5F; }
+  .tab.on::after { content: ""; position: absolute; top: 3px; width: 4px; height: 4px; border-radius: 50%; background: #2F6B5F; }
+  .fab { position: absolute; right: 18px; bottom: 84px; width: 48px; height: 48px; border-radius: 50%; background: #2F6B5F; color: #fff; font-size: 24px; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(47,107,95,.3); }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <div class="date">12月25日<small>周五</small></div>
+      <div class="sub">已完成 2 / 6</div>
+    </div>
+    <div class="state">空闲</div>
+  </header>
+  <main>
+    <section class="group" style="--c:#C0472B">
+      <div class="gh"><span class="dot"></span><span class="gt">紧急</span><span class="gc">1</span><span class="sort">排序</span></div>
+      <div class="task">
+        <span class="check"></span>
+        <div><div class="tt">提交周报</div><div class="meta"><span class="badge">备注</span><span class="chip red">剩 2小时</span></div></div>
+      </div>
+    </section>
+    <section class="group" style="--c:#A16207">
+      <div class="gh"><span class="dot"></span><span class="gt">支线</span><span class="gc">1</span></div>
+      <div class="task">
+        <span class="check"></span>
+        <div><div class="tt">整理相册</div><div class="meta"><span class="chip green">剩 3天</span></div></div>
+      </div>
+    </section>
+    <section class="group" style="--c:#2F6B5F">
+      <div class="gh"><span class="dot"></span><span class="gt">日常</span><span class="gc">2</span></div>
+      <div class="task">
+        <span class="check"></span>
+        <div><div class="tt">喝水</div></div>
+      </div>
+      <div class="task done">
+        <span class="check"></span>
+        <div><div class="tt">拉伸 10 分钟</div></div>
+      </div>
+    </section>
+    <section class="group" style="--c:#3D5A80">
+      <div class="gh"><span class="dot"></span><span class="gt">主线</span><span class="gc">1</span></div>
+      <div class="task">
+        <span class="check"></span>
+        <div><div class="tt">读完《设计心理学》</div></div>
+      </div>
+    </section>
+  </main>
+  <div class="fab">＋</div>
+  <nav class="tabs">
+    <div class="tab on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12l3 3 5-6"/></svg>今日</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>日历</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>记录</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>统计</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>设置</div>
+  </nav>
+</body>
+</html>
