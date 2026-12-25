@@ -1,0 +1,139 @@
+run: 51723610525
+node: v24.24.0  pnpm: 11.29.1
+===== install.log =====
+? Verifying lockfile against supply-chain policies (325 entries)...
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +325
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 325, reused 0, downloaded 10, added 0
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: D:\.pnpm-store\v11
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved 325, reused 0, downloaded 105, added 4
+✓ Lockfile passes supply-chain policies (325 entries in 2.7s)
+Progress: resolved 325, reused 0, downloaded 216, added 12
+Progress: resolved 325, reused 0, downloaded 325, added 90
+Progress: resolved 325, reused 0, downloaded 325, added 202
+Progress: resolved 325, reused 0, downloaded 325, added 325, done
+.../node_modules/electron-winstaller install$ node ./script/select-7z-arch.js
+.../node_modules/electron-winstaller install: Selecting 7-Zip for arch x64
+.../node_modules/electron-winstaller install: Done
+
+dependencies:
++ @capacitor/android 8.6.0
++ @capacitor/core 8.6.0
+
+devDependencies:
++ @capacitor/cli 8.6.0
++ electron 45.1.0
++ electron-builder 26.18.0
+
+Done in 9.2s using pnpm v11.29.1
+===== electron.log =====
+===== build.log =====
+$ node scripts/write-web-version.mjs && electron-builder --win nsis --x64 --publish never
+app-version.json -> 0.10.0
+  • electron-builder  version=26.18.0 os=10.0.26100
+  • loaded configuration  file=D:\a\-\-\electron-builder.yml
+  • detected workspace root for project using lock file  pm=pnpm config=undefined resolved=D:\a\-\- projectDir=D:\a\-\-
+  • executing @electron/rebuild  electronVersion=45.1.0 arch=x64 buildFromSource=false workspaceRoot=D:\a\-\- projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=45.1.0 appOutDir=release\win-unpacked
+  • using custom unpacked Electron distribution  electronDist=node_modules\electron\dist
+  • copying unpacked Electron  source=D:\a\-\-\node_modules\electron\dist destination=D:\a\-\-\release\win-unpacked
+  • searching for node modules  pm=pnpm searchDir=D:\a\-\-
+  • duplicate dependency references  dependencies=["@capacitor/core@8.6.0"]
+  • updating asar integrity executable resource  executablePath=release\win-unpacked\DSH App.exe
+  • no code signing certificate configured, signing is skipped  path=release\win-unpacked\DSH App.exe
+  • building        target=nsis file=release\DSH-App-0.10.0-setup.exe archs=x64 oneClick=false perMachine=false
+  • downloaded      label=7zip-win-x64.tar.gz progress=100%
+  • downloaded      label=nsis-3.0.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=C:\Users\RUNNER~1\AppData\Local\Temp\t-GHmXU0\elevate-staging-2\resources\elevate.exe
+  • downloaded      label=nsis-resources-3.4.1.7z progress=100%
+  • no code signing certificate configured, signing is skipped  path=release\DSH-App-0.10.0-setup.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=release\DSH-App-0.10.0-setup.exe
+  • building block map  blockMapFile=release\DSH-App-0.10.0-setup.exe.blockmap
+===== EXITCODE=0 =====
+===== manifest.log =====
+latest.yml -> D:\a\-\-\release\latest.yml
+file=DSH-App-0.10.0-setup.exe version=0.10.0 size=122515263 sha512=Z1/6ftBoS1LOi7Q6...
+===== android.log =====
+Downloading https://mirrors.cloud.tencent.com/gradle/gradle-8.14.3-all.zip
+.....................10%.....................20%......................30%.....................40%......................50%.....................60%.....................70%......................80%.....................90%......................100%
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: The option setting 'android.overridePathCheck=true' is experimental.
+The current default is 'false'.
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[Incubating] Problems report is available at: file:///D:/a/-/-/android/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* Where:
+Script 'D:\a\-\-\android\app\capacitor.build.gradle' line: 10
+
+* What went wrong:
+A problem occurred evaluating script.
+> Could not read script 'D:\a\-\-\android\capacitor-cordova-android-plugins\cordova.variables.gradle' as it does not exist.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 1m 58s
+===== android-sync.log =====
+node:internal/modules/cjs/loader:1580
+  throw err;
+  ^
+
+Error: Cannot find module 'D:\a\-\@capacitor\cli\bin\capacitor'
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1576:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+    at Module._load (node:internal/modules/cjs/loader:1343:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: []
+}
+
+Node.js v24.24.0
+===== release.log =====
+(不存在)
+===== 磁盘 =====
+
+Name                              Length
+----                              ------
+win-unpacked                      
+builder-debug.yml                 7629
+DSH-App-0.10.0-setup.exe          122515263
+DSH-App-0.10.0-setup.exe.blockmap 129516
+latest.yml                        346
+
+
