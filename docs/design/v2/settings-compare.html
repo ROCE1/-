@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DSH App · 设置页四种组合</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    width: 1360px; min-height: 900px; padding: 30px 36px 26px;
+    background: #F2F3F6; color: #1D2230;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { font-size: 25px; margin: 0 0 6px; letter-spacing: .5px; }
+  .lead { color: #6C7485; font-size: 13.5px; margin: 0 0 22px; }
+  .row { display: flex; gap: 26px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; align-items: center; }
+  .shot { width: 300px; height: 649px; border-radius: 26px; overflow: hidden; box-shadow: 0 18px 44px rgba(20,28,50,.18), 0 0 0 1px rgba(20,28,50,.06); background: #fff; }
+  .shot img { width: 100%; display: block; }
+  .cap { margin-top: 14px; text-align: center; }
+  .cap b { font-size: 15px; letter-spacing: .5px; }
+  .cap span { display: block; margin-top: 3px; font-size: 12px; color: #6C7485; }
+</style>
+</head>
+<body>
+  <h1>DSH App · 设置页布局（风格 × 深色模式 四种组合）</h1>
+  <p class="lead">同一个设置页，「风格：纸感 / 柔雾」和「深色模式」两个开关放在最上面的「外观」卡片里，点哪个都即时生效。</p>
+  <div class="row">
+    <div class="col">
+      <div class="shot"><img src="settings-a-light.png" alt="A light"></div>
+      <div class="cap"><b>A · 纸感 Paper</b><span>浅色（默认）</span></div>
+    </div>
+    <div class="col">
+      <div class="shot"><img src="settings-a-dark.png" alt="A dark"></div>
+      <div class="cap"><b>A · 纸感 Paper</b><span>深色模式</span></div>
+    </div>
+    <div class="col">
+      <div class="shot"><img src="settings-b-light.png" alt="B light"></div>
+      <div class="cap"><b>B · 柔雾 Soft</b><span>浅色</span></div>
+    </div>
+    <div class="col">
+      <div class="shot"><img src="settings-b-dark.png" alt="B dark"></div>
+      <div class="cap"><b>B · 柔雾 Soft</b><span>深色模式</span></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设置页布局样例</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column; position: relative;
+  }
+
+  /* ---------- A 纸感 Paper ---------- */
+  body.a.light {
+    --bg: #F7F4EC; --card: #FFFDF8; --line: #E9E2D2; --ink: #22262C; --muted: #8D8777;
+    --accent: #2F6B5F; --chip: #F3EEE1; --track: #DDD4BF; --soft: rgba(47,107,95,.10);
+  }
+  body.a.dark {
+    --bg: #17150F; --card: #201D16; --line: #302B20; --ink: #ECE6D8; --muted: #9B9382;
+    --accent: #7FBFAD; --chip: #2A261D; --track: #443D2C; --soft: rgba(127,191,173,.14);
+  }
+  /* ---------- B 柔雾 Soft ---------- */
+  body.b.light {
+    --bg: #EEF0FF; --card: rgba(255,255,255,.72); --line: rgba(255,255,255,.95); --ink: #1D2033;
+    --muted: #7A81A0; --accent: #6C63FF; --chip: rgba(108,99,255,.09); --track: rgba(130,136,190,.28);
+    --soft: rgba(108,99,255,.12);
+  }
+  body.b.dark {
+    --bg: #12132A; --card: rgba(38,40,82,.66); --line: rgba(255,255,255,.08); --ink: #E7E9FF;
+    --muted: #8D93C7; --accent: #9B8CFF; --chip: rgba(155,140,255,.12); --track: rgba(160,165,230,.25);
+    --soft: rgba(155,140,255,.16);
+  }
+  body.b.light {
+    background-image: radial-gradient(300px 300px at 90% 6%, #D9D4FF 0%, rgba(238,240,255,0) 70%),
+      radial-gradient(280px 280px at 0% 42%, #D4F1FF 0%, rgba(238,240,255,0) 70%),
+      radial-gradient(320px 320px at 80% 96%, #FFE0F0 0%, rgba(238,240,255,0) 70%);
+  }
+  body.b.dark {
+    background-image: radial-gradient(300px 300px at 90% 4%, #2B2468 0%, rgba(18,19,42,0) 70%),
+      radial-gradient(280px 280px at 0% 50%, #10365C 0%, rgba(18,19,42,0) 70%),
+      radial-gradient(320px 320px at 80% 96%, #4A1E54 0%, rgba(18,19,42,0) 70%);
+  }
+  body.a.dark {
+    background-image: radial-gradient(520px 280px at 85% -8%, #2A2416 0%, rgba(23,21,15,0) 70%);
+  }
+
+  .top { padding: 26px 20px 6px; }
+  body.a .title { font-family: Georgia, "SimSun", serif; font-size: 28px; letter-spacing: 1px; }
+  body.b .title { font-size: 26px; font-weight: 700; letter-spacing: .5px; }
+  .sub { margin-top: 5px; font-size: 12px; color: var(--muted); letter-spacing: .3px; }
+
+  main { flex: 1; padding: 8px 16px 0; overflow: hidden; }
+
+  .card { padding: 4px 14px; margin-bottom: 12px; }
+  body.a .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(60,50,20,.04); }
+  body.b .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 10px 26px rgba(84,98,180,.10); backdrop-filter: blur(20px); }
+
+  .sec { font-size: 12px; letter-spacing: 2px; color: var(--muted); margin: 10px 2px 6px; font-weight: 600; }
+  body.b .sec { color: var(--accent); letter-spacing: 1.5px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .label { font-size: 13.5px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .val { font-size: 12.5px; color: var(--muted); }
+
+  /* 风格选择：两张小预览卡 */
+  .styles { display: flex; gap: 10px; }
+  .tile { width: 92px; height: 56px; border-radius: 12px; border: 2px solid var(--line); padding: 7px 8px; position: relative; overflow: hidden; }
+  .tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--soft); }
+  .tile .nm { font-size: 10.5px; position: absolute; right: 7px; bottom: 5px; letter-spacing: 1px; }
+  .tile .l1 { width: 60%; height: 5px; border-radius: 3px; background: var(--tile-ink, var(--muted)); opacity: .8; margin-bottom: 5px; }
+  .tile .l2 { width: 90%; height: 14px; border-radius: 5px; background: var(--tile-card, #fff); border: 1px solid var(--line); }
+  .tile.paper.light { background: #F7F4EC; --tile-ink: #2F6B5F; --tile-card: #FFFDF8; }
+  .tile.paper.dark { background: #17150F; --tile-ink: #7FBFAD; --tile-card: #201D16; }
+  .tile.soft.light { background: linear-gradient(135deg, #D9D4FF, #D4F1FF); --tile-ink: #6C63FF; --tile-card: rgba(255,255,255,.85); }
+  .tile.soft.dark { background: linear-gradient(135deg, #2B2468, #10365C); --tile-ink: #9B8CFF; --tile-card: rgba(38,40,82,.9); }
+
+  /* 开关 */
+  .sw { width: 44px; height: 26px; border-radius: 999px; background: var(--track); position: relative; flex: none; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { left: 21px; }
+
+  /* 分段 */
+  .seg { display: flex; gap: 3px; background: var(--chip); border-radius: 10px; padding: 3px; }
+  .seg span { font-size: 11.5px; padding: 4px 10px; border-radius: 8px; color: var(--muted); }
+  .seg span.on { background: var(--card); color: var(--accent); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  body.b .seg span.on { background: var(--accent); color: #fff; }
+
+  .dots { display: flex; gap: 10px; }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+  .tabs { display: flex; border-top: 1px solid var(--line); padding: 6px 6px 0; height: 62px; }
+  body.a .tabs { background: var(--card); }
+  body.b .tabs { background: var(--card); backdrop-filter: blur(20px); border-radius: 24px 24px 0 0; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); padding-top: 5px; }
+  .tab svg { width: 19px; height: 19px; stroke: var(--muted); fill: none; stroke-width: 1.6; }
+  .tab.on { color: var(--accent); font-weight: 700; }
+  .tab.on svg { stroke: var(--accent); }
+</style>
+</head>
+<body class="a light">
+  <div class="top">
+    <div class="title">设置</div>
+    <div class="sub">外观 · 通知 · 数据</div>
+  </div>
+  <main>
+    <div class="sec">外观</div>
+    <div class="card" style="padding-top:12px;padding-bottom:4px">
+      <div class="row" style="border-bottom:0;padding-top:0;padding-bottom:8px">
+        <div><div class="label">风格</div><div class="hint">切换后整个 App 的外观跟着变</div></div>
+        <div class="styles">
+          <div class="tile paper" id="tile-paper"><div class="l1"></div><div class="l2"></div><div class="nm">纸感</div></div>
+          <div class="tile soft" id="tile-soft"><div class="l1"></div><div class="l2"></div><div class="nm">柔雾</div></div>
+        </div>
+      </div>
+      <div class="row">
+        <div><div class="label">深色模式</div><div class="hint">深色底、浅色字，夜间更护眼</div></div>
+        <div class="sw" id="sw-dark"></div>
+      </div>
+      <div class="row">
+        <div class="label">字体大小</div>
+        <div class="seg"><span>小</span><span class="on">标准</span><span>大</span><span>特大</span></div>
+      </div>
+      <div class="row">
+        <div class="label">字体粗细</div>
+        <div class="seg"><span class="on">常规</span><span>加粗</span></div>
+      </div>
+      <div class="row">
+        <div class="label">任务块颜色</div>
+        <div class="dots">
+          <i style="background:#F0506B"></i><i style="background:#F5A623"></i><i style="background:#1FA971"></i><i style="background:#5B6CFF"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">通知</div>
+    <div class="card">
+      <div class="row">
+        <div><div class="label">通知栏横幅</div><div class="hint">常驻通知条，关掉后不再显示</div></div>
+        <div class="sw on"></div>
+      </div>
+      <div class="row">
+        <div class="label">提醒音乐</div><div class="val">系统默认闹铃 ›</div>
+      </div>
+      <div class="row">
+        <div class="label">晚间总结时间</div><div class="val">22:00 ›</div>
+      </div>
+    </div>
+  </main>
+  <nav class="tabs">
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12l3 3 5-6"/></svg>今日</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>日历</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>记录</div>
+    <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>统计</div>
+    <div class="tab on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>设置</div>
+  </nav>
+<script>
+  const h = (location.hash || '#a-light').slice(1).split('-')
+  const theme = h[0], mode = h[1] || 'light'
+  document.body.className = theme + ' ' + mode
+  document.getElementById('tile-paper').classList.toggle('on', theme === 'a')
+  document.getElementById('tile-soft').classList.toggle('on', theme === 'b')
+  document.getElementById('tile-paper').className = 'tile paper ' + mode + (theme === 'a' ? ' on' : '')
+  document.getElementById('tile-soft').className = 'tile soft ' + mode + (theme === 'b' ? ' on' : '')
+  document.getElementById('sw-dark').classList.toggle('on', mode === 'dark')
+</script>
+</body>
+</html>
