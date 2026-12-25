@@ -6,15 +6,15 @@
 
 ```
 www/                  唯一的前端源（HTML/CSS/JS 模块，无构建步骤）
-  index.html          六个页签 + 四个弹窗
+  index.html          五个页签 + 四个弹窗
   app.js              界面与交互（唯一控制器，改功能基本都在这）
   model.js            任务/重复规则/倒计时/手动排序的纯逻辑
-  fitness.js          健身轮换（力量日↔有氧日）与文案的纯逻辑
   calendar.js         月历网格的纯逻辑
   stats.js            统计（忙碌区间合并与裁剪、占比）的纯逻辑
   store.js            IndexedDB（v2）读写与领域封装
   native.js           安卓原生插件封装（浏览器里全是空实现）
-  themes.js           皮肤注册表（颜色全走 CSS 变量）
+  themes.js           风格注册表（纸感 paper / 柔雾 soft）；样式表按 data-style + data-mode 出配色
+  style.css           4 套令牌（:root[data-style][data-mode]）
   sw.js               0.1.x PWA service worker 的“墓碑”，只负责注销自己
 electron/             桌面壳：main.js / preload.js / update.js
 app.config.json       GitHub 仓库坐标（更新检查读它）
@@ -145,17 +145,14 @@ core.sshCommand  ssh -i D:/dev/.ssh/id_ed25519_dshapp -o IdentitiesOnly=yes -o U
 
 ## 前端结构与数据（0.5.0 起）
 
-- **纯逻辑与界面分开**：`model.js` / `fitness.js` / `calendar.js` 不碰 DOM、不碰存储，所以
+- **纯逻辑与界面分开**：`model.js` / `calendar.js` / `stats.js` 不碰 DOM、不碰存储，所以
   `scripts/test-model.mjs` 能直接用 node 跑；改这几块时先补测试再看界面。
-- **IndexedDB `lyapp` v2**，stores：`tasks` `occurrences` `settings` `sessions` `journal` `cards` `phrases` `fitness`。
+- **IndexedDB `lyapp` v2**，stores：`tasks` `occurrences` `settings` `sessions` `journal` `cards` `phrases`。
   升级只补建缺的 store（`onupgradeneeded` 里判存在），老数据不动。
-- **完成状态只有一张表** `occurrences`，key = `${id}@${date}`；任务和健身项共用，按天独立。
+  **0.10.0 起健身模块整体移除**（`fitness.js` 已删）：老库里可能还留着 `fitness` 表，不再读写、不再导出。
+- **完成状态只有一张表** `occurrences`，key = `${id}@${date}`，按天独立。
 - **settings 是一行一个键** `{ key, value }`。背景图存在 `key='background'`，value = `{ blob, opacity, blur }`
   （图先缩到长边 ≤1600px 再存 blob，不要存原图）。
-- **健身轮换**：`settings.fitnessAnchor`（基准日）+ `settings.fitnessOverride`（`{date, day}`，只在当天有效）。
-  力量日记 `sets/reps`，有氧日记 `minutes/km`，`repeat` 复用任务的重复规则。
-- **数据迁移**：`store.migrateFitnessTasks()` 在启动时把旧 `type='fitness'` 的任务搬进 `fitness`，
-  id 不变，所以历史完成记录（`${id}@${date}`）继续有效。
 - **手动排序**：顺序存在 `task.order`（同一类型内 0..n-1，越小越靠前）；排过序的排在没排序的前面，
   都没排序时退回“截止时间升序 + 标题”。上下箭头调序时会把整组重新编号落库。
 - **统计口径**：`sessions` 只记了「繁忙」区间（`kind='busy'`），所以空闲 = 已过去的时间 − 忙碌；
@@ -170,9 +167,16 @@ core.sshCommand  ssh -i D:/dev/.ssh/id_ed25519_dshapp -o IdentitiesOnly=yes -o U
 - **24 小时自动升级**：非常挂任务在截止前 24 小时内会被 `projectDay` 投到紧急区
   （`model.escalatesToUrgent`），过期的一直留在紧急区；看历史日期时不升级。
 - **常驻通知只显示一条**：`model.nearestDeadline()` 在 紧急/支线/日常 里挑截止最近且未完成的那条，
-  主线永远不上横幅；健身行也不再塞进通知。
-- **外观**：`settings.fontSize` / `fontWeight` / `typeColors` 由 `applyAppearance()` 写到
-  `--fs`、`--task-weight`、`--type-*` 上；样式表里的字号全部是 `rem`（基准 15px），加新样式时请继续用 rem。
+  主线永远不上横幅。
+- **外观（0.10.0 起）**：风格 `settings.style`（`paper` 纸感 | `soft` 柔雾，默认 paper）+ 独立开关
+  `settings.darkMode`（默认 false）→ `themes.apply()` 设置 `root.dataset.style` /
+  `root.dataset.mode`，配色全在 style.css 的 `:root[data-style="…"][data-mode="…"]` 里。
+  `applyAppearance()` 另外写 `--fs` / `--task-weight` / `--type-*`。字号一律 `rem`（基准 15px）。
+- **通知栏横幅开关（0.10.0 起）**：`settings.notificationBanner`（默认 true）→ `syncState` 带
+  `bannerVisible` → 原生 `TaskNotificationsPlugin.syncState` 里 false 调 `TaskForegroundService.stop()`、
+  true 调 `update()`；`ReminderStore.isBannerVisible` 让开机/升级广播也遵守它。小组件、闹钟不受影响。
+- **升级后通知自动重挂（0.10.0 起）**：`BootReceiver` 也监听 `MY_PACKAGE_REPLACED`；
+  `TaskForegroundService.update` 里 `startForegroundService` 失败时退回 `NotificationManager.notify`。
 - **自定义提醒音乐**：前端把音频读成 base64 交给 `saveAlarmSound`，原生存到
   `filesDir/sounds/reminder.<ext>`；强提醒频道是静音的，声音由 `AlarmRingService` 用 MediaPlayer
   循环播放（没设置就用系统闹铃），所以换音乐不需要动通知频道。

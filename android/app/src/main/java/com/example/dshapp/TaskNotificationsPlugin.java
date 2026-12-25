@@ -66,7 +66,15 @@ public class TaskNotificationsPlugin extends Plugin {
             ReminderStore.setWidgetStyle(getContext(), widgetColor, widgetOpacity.floatValue());
         }
 
-        TaskForegroundService.update(getContext(), title, text, doneCount, totalCount);
+        // 横幅开关：关掉时停掉前台服务并收掉通知（小组件、闹钟不受影响）
+        Boolean bannerVisible = call.getBoolean("bannerVisible", true);
+        boolean showBanner = bannerVisible == null || bannerVisible;
+        ReminderStore.setBannerVisible(getContext(), showBanner);
+        if (showBanner) {
+            TaskForegroundService.update(getContext(), title, text, doneCount, totalCount);
+        } else {
+            TaskForegroundService.stop(getContext());
+        }
         // 桌面小组件跟常驻通知同源，一起刷新
         TaskWidgetProvider.refresh(getContext());
 

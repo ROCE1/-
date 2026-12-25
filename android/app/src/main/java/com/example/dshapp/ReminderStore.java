@@ -31,6 +31,7 @@ final class ReminderStore {
     private static final String KEY_SOUND_NAME = "alarm_sound_name";
     private static final String KEY_WIDGET_TITLE = "widget_title";
     private static final String KEY_WIDGET_BODY = "widget_body";
+    private static final String KEY_BANNER_VISIBLE = "banner_visible";
 
     private ReminderStore() {}
 
@@ -148,6 +149,15 @@ final class ReminderStore {
 
     static String widgetBody(Context context) {
         return prefs(context).getString(KEY_WIDGET_BODY, "今天还没有任务");
+    }
+
+    /** 通知栏横幅开关（设置里控制，默认开）。 */
+    static void setBannerVisible(Context context, boolean visible) {
+        prefs(context).edit().putBoolean(KEY_BANNER_VISIBLE, visible).apply();
+    }
+
+    static boolean isBannerVisible(Context context) {
+        return prefs(context).getBoolean(KEY_BANNER_VISIBLE, true);
     }
 
     /** 自定义提醒音乐：文件路径 + 原始文件名（空 = 用系统默认闹铃）。 */

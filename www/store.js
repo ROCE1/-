@@ -4,10 +4,10 @@
  * 后续要做云同步时，把这里换成"本地库 + 同步队列"即可，调用方不用改。
  */
 const DB_NAME = 'lyapp'
-// v2：新增 fitness（健身项独立于任务）；老库升级时只补建缺的 store，数据不动。
+// v2 时加过 fitness 表；0.10.0 起健身模块已去掉，不再读写（老数据留在库里不动）。
 const DB_VERSION = 2
 
-const STORES = ['tasks', 'occurrences', 'settings', 'sessions', 'journal', 'cards', 'phrases', 'fitness']
+const STORES = ['tasks', 'occurrences', 'settings', 'sessions', 'journal', 'cards', 'phrases']
 
 let dbPromise = null
 
@@ -90,9 +90,9 @@ export const DEFAULT_SETTINGS = {
   fontSize: 'normal', // small | normal | large | xlarge
   fontWeight: 'normal', // normal | bold
   typeColors: { urgent: '#f87171', side: '#fb923c', daily: '#4ade80', main: '#4c8dff' },
-  fitnessReminders: [],
-  fitnessAnchor: '', // 健身轮换基准日，首次打开健身页时写入
-  fitnessOverride: null, // { date, day }：当天手动切换，跨天自动失效
+  style: 'paper', // paper（纸感） | soft（柔雾）
+  darkMode: false, // 深色模式（与风格独立组合）
+  notificationBanner: true, // 是否显示通知栏常驻横幅
   widgetColor: '#171a21', // 安卓桌面小组件背景色
   widgetOpacity: 0.95,
   alarmSoundName: '', // 自定义提醒音乐的文件名（空 = 用系统默认闹铃）
@@ -126,7 +126,7 @@ export async function deleteTask(id) {
   await remove('tasks', id)
 }
 
-/** 完成状态按“任务 + 日期”存，常挂任务每天独立，互不串台。健身项共用同一张表。 */
+/** 完成状态按“任务 + 日期”存，常挂任务每天独立，互不串台。 */
 export async function setDone(taskId, date, done) {
   const key = `${taskId}@${date}`
   if (!done) {
@@ -149,53 +149,6 @@ export async function doneTaskIds() {
   const ids = new Set()
   for (const row of all) if (row.done) ids.add(row.taskId)
   return ids
-}
-
-/* ---------- 健身项 ---------- */
-
-export async function listFitnessItems() {
-  const items = await getAll('fitness')
-  return items.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
-}
-
-export async function saveFitnessItem(item) {
-  const record = {
-    ...item,
-    id: item.id || crypto.randomUUID(),
-    createdAt: item.createdAt || new Date().toISOString(),
-  }
-  await put('fitness', record)
-  return record
-}
-
-export async function deleteFitnessItem(id) {
-  await remove('fitness', id)
-}
-
-/**
- * 0.4.x 之前健身是 tasks 里的一种任务类型，现在拆成独立数据。
- * 迁移时保留原 id，这样 occurrences 里 `${id}@${date}` 的完成记录继续有效。
- * 返回迁移条数（0 表示无需迁移），可反复调用。
- */
-export async function migrateFitnessTasks() {
-  const tasks = await getAll('tasks')
-  const legacy = tasks.filter((task) => task.type === 'fitness')
-  for (const task of legacy) {
-    await put('fitness', {
-      id: task.id,
-      name: task.title,
-      day: 'strength',
-      sets: null,
-      reps: null,
-      minutes: null,
-      km: null,
-      repeat: task.repeat || { kind: 'daily' },
-      createdAt: task.createdAt || new Date().toISOString(),
-      migratedFrom: 'task',
-    })
-    await remove('tasks', task.id)
-  }
-  return legacy.length
 }
 
 /* ---------- 背景图 ---------- */

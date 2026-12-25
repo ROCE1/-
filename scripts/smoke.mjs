@@ -186,7 +186,8 @@ async function main() {
     const bodyText = await evaluate('document.body.innerText')
     check('页面没有启动失败', !bodyText.includes('启动失败'), bodyText.slice(0, 120))
     check('今日页有分区', bodyText.includes('紧急') && bodyText.includes('主线') && bodyText.includes('支线'))
-    check('底部有六个页签', (await evaluate(`document.querySelectorAll('.tab').length`)) === 6)
+    check('底部有五个页签', (await evaluate(`document.querySelectorAll('.tab').length`)) === 5)
+    check('健身页签已消失', (await evaluate(`document.querySelector('[data-tab="fitness"]') === null`)) === true)
 
     // 新建两条主线任务（用于排序）
     for (const name of ['冒烟任务B', '冒烟任务A']) {
@@ -315,28 +316,6 @@ async function main() {
     await waitFor(() => evaluate(`document.querySelector('#busy-toggle').textContent === '空闲'`), { label: '切回空闲' })
     check('繁忙/空闲开关可用', true)
 
-    // 健身页：轮换页签 + 新建一条力量项
-    await evaluate(`document.querySelector('[data-tab="fitness"]').click()`)
-    await waitFor(() => evaluate(`!!document.querySelector('.segmented')`), { label: '健身页' })
-    const fitnessText = await evaluate(`document.querySelector('#view').innerText`)
-    check('健身页有力量日/有氧日', fitnessText.includes('力量日') && fitnessText.includes('有氧日'), fitnessText.slice(0, 80))
-
-    await evaluate(`document.querySelector('#add-task').click()`)
-    await waitFor(() => evaluate(`document.querySelector('#fitness-dialog')?.open === true`), { label: '健身弹窗' })
-    await evaluate(`
-      document.querySelector('#fitness-form [name="name"]').value = '卧推'
-      document.querySelector('#fitness-form [name="sets"]').value = '4'
-      document.querySelector('#fitness-form [name="reps"]').value = '8'
-      document.querySelector('#fitness-form').requestSubmit()
-    `)
-    await waitFor(() => evaluate(`document.body.innerText.includes('4 组 × 8 个')`), { label: '健身项写入并显示' })
-    check('新建健身项显示组 × 个', true)
-
-    // 勾选完成
-    await evaluate(`document.querySelector('#view .check')?.click()`)
-    await waitFor(() => evaluate(`!!document.querySelector('#view .task.done')`), { label: '勾选完成' })
-    check('健身项可整条勾选', true)
-
     // 日历页
     await evaluate(`document.querySelector('[data-tab="calendar"]').click()`)
     await waitFor(() => evaluate(`!!document.querySelector('.cal-grid')`), { label: '日历页' })
@@ -444,7 +423,9 @@ async function main() {
     await evaluate(`document.querySelector('[data-tab="settings"]').click()`)
     await waitFor(() => evaluate(`document.body.innerText.includes('背景')`), { label: '设置页' })
     const settingsText = await evaluate(`document.querySelector('#view').innerText`)
-    check('设置页有背景与主题', settingsText.includes('背景') && settingsText.includes('主题'))
+    check('设置页有外观与背景', settingsText.includes('外观') && settingsText.includes('背景'))
+    check('设置页有风格/深色模式/横幅开关', settingsText.includes('风格') && settingsText.includes('深色模式') && settingsText.includes('通知栏横幅'))
+    check('设置页没有健身内容', !settingsText.includes('健身'))
     check('设置页有版本号', /版本 \d+\.\d+\.\d+/.test(settingsText), settingsText.slice(-60))
 
     // 外观：切到「大」字号，html 的 font-size 应随之变化
@@ -457,8 +438,24 @@ async function main() {
     check('字号可切换', true, `${fontSizeBefore} → ${await evaluate(`getComputedStyle(document.documentElement).fontSize`)}`)
 
     // 颜色选择器存在（四个类型）
-    const colorInputs = await evaluate(`document.querySelectorAll('#view .type-color-row input[type="color"]').length`)
+    const colorInputs = await evaluate(`document.querySelectorAll('#view .color-dot').length`)
     check('四种任务块颜色可调', colorInputs === 4, `颜色输入框 ${colorInputs} 个`)
+
+    // 风格切换：默认纸感；切到柔雾，html 的 data-style 应变化
+    const styleBefore = await evaluate(`document.documentElement.dataset.style`)
+    check('默认风格是纸感', styleBefore === 'paper', String(styleBefore))
+    await evaluate(`document.querySelector('#view .style-tile[data-style="soft"]').click()`)
+    await waitFor(() => evaluate(`document.documentElement.dataset.style === 'soft'`), { label: '风格切换' })
+    check('风格可切到柔雾', true)
+
+    // 深色模式开关
+    await evaluate(`document.querySelector('#view .switch[aria-label="深色模式"]').click()`)
+    await waitFor(() => evaluate(`document.documentElement.dataset.mode === 'dark'`), { label: '深色模式' })
+    check('深色模式开关生效', true)
+    await evaluate(`document.querySelector('#view .switch[aria-label="深色模式"]').click()`)
+    await waitFor(() => evaluate(`document.documentElement.dataset.mode === 'light'`), { label: '切回浅色' })
+    await evaluate(`document.querySelector('#view .style-tile[data-style="paper"]').click()`)
+    await waitFor(() => evaluate(`document.documentElement.dataset.style === 'paper'`), { label: '切回纸感' })
 
     // 背景图：塞一张真实图片走完整条链路（缩图 → IndexedDB blob → CSS 变量 → 滑杆）
     await evaluate(`

@@ -128,13 +128,12 @@ export function occursOn(task, key, nowMs = Date.now()) {
 
 /**
  * 把任务投影到某一天：紧急 / 支线 / 日常 / 主线 四组，同级按截止时间升序（无截止的排后面）。
- * 健身已经拆成独立数据（见 fitness.js），这里保留 fitness 分组只是为了兼容迁移前的旧数据。
  *
  * nowMs 只在“今天”用来判断 24 小时内自动升级；看历史日期时保持原始类型。
  * doneTaskIds：任一日期完成过的任务 id 集合 —— 一次性任务做完就不该再出现。
  */
 export function projectDay(tasks, occurrenceDone, key, nowMs = Date.now(), doneTaskIds) {
-  const groups = { urgent: [], side: [], daily: [], main: [], fitness: [] }
+  const groups = { urgent: [], side: [], daily: [], main: [] }
   const isToday = key === dateKey(new Date(nowMs))
 
   for (const task of tasks) {

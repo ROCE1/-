@@ -67,10 +67,23 @@ public class TaskForegroundService extends Service {
         intent.putExtra(EXTRA_TEXT, text);
         intent.putExtra(EXTRA_DONE, done);
         intent.putExtra(EXTRA_TOTAL, total);
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            context.startForegroundService(intent);
-        } else {
-            context.startService(intent);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (Exception error) {
+            // 后台不允许起前台服务时（开机/升级广播、被系统冻结）别整条通知都没了：
+            // 退化成一条普通通知，至少还能看到任务；下次打开 App 会自动换回常驻。
+            NotificationManager manager =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) {
+                Notifier.ensureChannels(context);
+                manager.notify(
+                        Notifier.ID_ONGOING,
+                        Notifier.ongoing(context, title, text, done, total, ReminderStore.isBusy(context)));
+            }
         }
     }
 

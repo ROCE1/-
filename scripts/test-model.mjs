@@ -16,7 +16,6 @@ import {
   occursOn,
   DEFAULT_THRESHOLDS,
 } from '../www/model.js'
-import { dayKind, detailOf, fitnessLine, itemsForDay, rotationFor } from '../www/fitness.js'
 import { monthDays, monthMatrix, monthTitle, shiftMonth } from '../www/calendar.js'
 import {
   busyIntervals,
@@ -82,7 +81,6 @@ check('超时文案', formatRemaining(-65 * 60000), '已超时 1小时5分')
 const tasks = [
   { id: 'a', title: '写方案', type: 'main', repeat: { kind: 'daily' }, deadline: '2026-11-03T15:00:00Z' },
   { id: 'b', title: '买牛奶', type: 'side', repeat: { kind: 'once', date: '2026-11-03' } },
-  { id: 'c', title: '俯卧撑', type: 'fitness', repeat: { kind: 'daily' } },
   { id: 'd', title: '已归档', type: 'main', repeat: { kind: 'daily' }, archivedAt: '2026-11-01' },
 ]
 const done = { 'a@2026-11-03': true }
@@ -91,7 +89,6 @@ const groups = projectDay(tasks, done, '2026-11-03')
 check('主线数量', groups.main.length, 1)
 check('主线已完成', groups.main[0].done, true)
 check('支线数量', groups.side.length, 1)
-check('健身数量', groups.fitness.length, 1)
 check('归档的任务不出现', groups.main.some((g) => g.task.id === 'd'), false)
 
 // 次日常挂任务重现，且完成状态不串天
@@ -107,48 +104,6 @@ check(
   hasAnyTask([{ id: 'x', title: '一次性', type: 'side', repeat: { kind: 'once', date: '2026-11-05' } }], {}, '2026-11-06'),
   false,
 )
-
-/* ---------------- 健身轮换 ---------------- */
-check('基准日当天是力量日', rotationFor('2026-11-03', '2026-11-03'), 'strength')
-check('隔一天是有氧日', rotationFor('2026-11-03', '2026-11-04'), 'cardio')
-check('隔两天回到力量日', rotationFor('2026-11-03', '2026-11-05'), 'strength')
-check('基准日之前也交替', rotationFor('2026-11-03', '2026-11-02'), 'cardio')
-check('没有基准日默认力量日', rotationFor('', '2026-11-03'), 'strength')
-
-const settings = { fitnessAnchor: '2026-11-03', fitnessOverride: null }
-check('未手动切换时按轮换', dayKind(settings, '2026-11-04'), 'cardio')
-check(
-  '当天手动切换生效',
-  dayKind({ ...settings, fitnessOverride: { date: '2026-11-04', day: 'strength' } }, '2026-11-04'),
-  'strength',
-)
-check(
-  '手动切换不跨天',
-  dayKind({ ...settings, fitnessOverride: { date: '2026-11-04', day: 'strength' } }, '2026-11-05'),
-  'strength',
-)
-
-check('力量文案 组×个', detailOf({ day: 'strength', sets: 4, reps: 8 }), '4 组 × 8 个')
-check('力量文案 只有组数', detailOf({ day: 'strength', sets: 4 }), '4 组')
-check('有氧文案 时长+距离', detailOf({ day: 'cardio', minutes: 30, km: 5 }), '30 分钟 / 5 km')
-check('有氧文案 只有时长', detailOf({ day: 'cardio', minutes: 30 }), '30 分钟')
-check('有氧文案 只有距离', detailOf({ day: 'cardio', km: 3 }), '3 km')
-
-const fitnessItems = [
-  { id: 'f1', name: '卧推', day: 'strength', repeat: { kind: 'daily' }, createdAt: '2026-11-01' },
-  { id: 'f2', name: '引体', day: 'strength', repeat: { kind: 'weekly', days: [5] }, createdAt: '2026-11-02' },
-  { id: 'f3', name: '跑步', day: 'cardio', repeat: { kind: 'daily' }, createdAt: '2026-11-03' },
-]
-check('力量日只出力量项', itemsForDay(fitnessItems, 'strength', '2026-11-03').map((i) => i.name), ['卧推'])
-check('周五能看到引体', itemsForDay(fitnessItems, 'strength', '2026-11-06').map((i) => i.name), ['卧推', '引体'])
-check('有氧日只有跑步', itemsForDay(fitnessItems, 'cardio', '2026-11-03').map((i) => i.name), ['跑步'])
-check('周三看不到周五的引体', itemsForDay(fitnessItems, 'strength', '2026-11-04').map((i) => i.name), ['卧推'])
-check(
-  '通知行带完成进度',
-  fitnessLine(fitnessItems, 'cardio', '2026-11-03', { 'f3@2026-11-03': true }),
-  '健身 有氧日 1/1',
-)
-check('没有健身项就没有通知行', fitnessLine([], 'strength', '2026-11-03', {}), null)
 
 /* ---------------- 月历 ---------------- */
 check('2026-11 有 30 天', monthDays(2026, 11).length, 30)

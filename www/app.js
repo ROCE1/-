@@ -13,8 +13,7 @@ import {
 } from './model.js'
 import * as store from './store.js'
 import * as native from './native.js'
-import { apply as applyTheme, current as currentTheme, list as listThemes } from './themes.js'
-import { DAY_LABEL, dayKind, detailOf, itemsForDay, rotationFor } from './fitness.js'
+import { apply as applyStyle, list as listStyles } from './themes.js'
 import { monthDays, monthMatrix, monthTitle, shiftMonth } from './calendar.js'
 import { formatDuration, percentLabel, startOfDay, startOfMonth, startOfWeek, summarizeRange } from './stats.js'
 
@@ -38,11 +37,9 @@ const state = {
   cardTag: '',
   expanded: new Set(),
   tasks: [],
-  fitness: [],
   done: {},
   settings: null,
   editing: null,
-  editingFitness: null,
   editingCard: null,
   editorDate: dateKey(),
   summaryDate: dateKey(),
@@ -77,7 +74,6 @@ function iconButton(glyph, label, onClick) {
 
 async function reload() {
   state.tasks = await store.listTasks()
-  state.fitness = await store.listFitnessItems()
   state.done = await store.doneMapFor(state.date)
   state.doneIds = await store.doneTaskIds()
   state.settings = await store.loadSettings()
@@ -127,6 +123,7 @@ async function refreshNotifications() {
       }).join('\n') || '今天还没有任务',
     widgetColor: state.settings?.widgetColor || '#171a21',
     widgetOpacity: Number.isFinite(state.settings?.widgetOpacity) ? state.settings.widgetOpacity : 0.95,
+    bannerVisible: state.settings?.notificationBanner !== false,
   })
 
   await native.cancelAll()
@@ -145,32 +142,6 @@ async function refreshNotifications() {
     body: '花两分钟记一下今天，顺便安排明天',
     strong: false,
   })
-
-  // 健身整块提醒：最多 3 个时间点
-  const fitnessReminders = state.settings?.fitnessReminders || []
-  for (let index = 0; index < fitnessReminders.length; index += 1) {
-    const reminder = fitnessReminders[index]
-    if (!reminder?.time) continue
-    const [hour, minute] = reminder.time.split(':').map(Number)
-    let at
-    if (reminder.repeat === 'once') {
-      if (!reminder.date) continue
-      at = new Date(`${reminder.date}T00:00:00`)
-      at.setHours(hour || 0, minute || 0, 0, 0)
-      if (at.getTime() <= nowMs) continue
-    } else {
-      at = new Date(now)
-      at.setHours(hour || 0, minute || 0, 0, 0)
-      if (at.getTime() <= nowMs) at.setDate(at.getDate() + 1)
-    }
-    await native.schedule({
-      id: `fitness:${index}`,
-      at: at.getTime(),
-      title: `健身时间 · ${DAY_LABEL[dayKind(state.settings, dateKey(at))]}`,
-      body: '该动一动了（繁忙时会跳过）',
-      strong: false,
-    })
-  }
 
   for (const type of TASK_TYPES) {
     for (const entry of groups[type]) {
@@ -218,6 +189,7 @@ function attachSwipe(row) {
   let dx = 0
   let tracking = false
   let opened = false
+  const wrap = row.parentElement
 
   row.addEventListener(
     'touchstart',
@@ -227,6 +199,7 @@ function attachSwipe(row) {
       startY = touch.clientY
       dx = opened ? -96 : 0
       tracking = true
+      wrap?.classList.add('swiping')
     },
     { passive: true },
   )
@@ -240,6 +213,7 @@ function attachSwipe(row) {
       const moveY = touch.clientY - startY
       if (Math.abs(moveY) > Math.abs(moveX) + 4) {
         tracking = false
+        wrap?.classList.remove('swiping')
         return
       }
       dx = Math.max(-96, Math.min(0, moveX))
@@ -253,10 +227,11 @@ function attachSwipe(row) {
     tracking = false
     opened = dx < -48
     row.style.transform = `translateX(${opened ? -96 : 0}px)`
+    if (!opened) wrap?.classList.remove('swiping')
   })
 }
 
-/** 左滑删除按钮 + 主体，任务和健身项共用这套外壳。 */
+/** 左滑删除按钮 + 主体。 */
 function swipeShell(onDelete) {
   const wrap = el('div', 'task-wrap')
   const remove = el('button', 'task-delete', '删除')
@@ -527,92 +502,6 @@ async function renderStats() {
   })
   manage.appendChild(clearButton)
   view.appendChild(manage)
-}
-
-/* ---------------- 健身 ---------------- */
-
-async function setFitnessKind(value, rotation, { clear = false } = {}) {
-  const override = clear || value === rotation ? null : { date: state.date, day: value }
-  state.settings.fitnessOverride = override
-  await store.saveSetting('fitnessOverride', override)
-  await render()
-  await refreshNotifications()
-}
-
-function fitnessRow(item, date) {
-  const done = Boolean(state.done[`${item.id}@${date}`])
-  const { wrap, remove } = swipeShell(async () => {
-    await store.deleteFitnessItem(item.id)
-    await reload()
-    await render()
-    await refreshNotifications()
-  })
-
-  const row = el('div', `task${done ? ' done' : ''}`)
-
-  const checkbox = el('button', 'check')
-  checkbox.type = 'button'
-  checkbox.setAttribute('aria-label', done ? '取消完成' : '标记完成')
-  checkbox.textContent = done ? '✓' : ''
-  checkbox.addEventListener('click', async (event) => {
-    event.stopPropagation()
-    await store.setDone(item.id, date, !done)
-    await reload()
-    await render()
-    await refreshNotifications()
-  })
-
-  const body = el('div', 'task-body')
-  body.appendChild(el('div', 'task-title', item.name))
-  const detail = detailOf(item)
-  if (detail) {
-    const meta = el('div', 'task-meta')
-    meta.appendChild(el('span', 'chip', detail))
-    body.appendChild(meta)
-  }
-
-  row.append(checkbox, body)
-  row.addEventListener('click', () => openFitnessEditor(item))
-  attachSwipe(row)
-
-  wrap.append(remove, row)
-  return wrap
-}
-
-function renderFitness() {
-  const view = $('#view')
-  view.replaceChildren()
-
-  const kind = dayKind(state.settings, state.date)
-  const rotation = rotationFor(state.settings.fitnessAnchor, state.date)
-
-  const seg = el('div', 'segmented')
-  for (const value of ['strength', 'cardio']) {
-    const button = el('button', `seg${value === kind ? ' active' : ''}`, DAY_LABEL[value])
-    button.type = 'button'
-    button.addEventListener('click', () => setFitnessKind(value, rotation))
-    seg.appendChild(button)
-  }
-  view.appendChild(seg)
-
-  const note = el('div', 'seg-note')
-  if (kind === rotation) {
-    note.textContent = `按轮换：${DAY_LABEL[rotation]}（力量 / 有氧自动交替）`
-  } else {
-    note.append(`今天手动切到${DAY_LABEL[kind]}，轮换本应是${DAY_LABEL[rotation]}`)
-    const back = el('button', 'link-inline', '恢复自动')
-    back.type = 'button'
-    back.addEventListener('click', () => setFitnessKind(rotation, rotation, { clear: true }))
-    note.append(back)
-  }
-  view.appendChild(note)
-
-  const items = itemsForDay(state.fitness, kind, state.date)
-  const doneCount = items.filter((item) => state.done[`${item.id}@${state.date}`]).length
-  $('#today-summary').textContent = `${DAY_LABEL[kind]} · ${doneCount} / ${items.length} 已完成`
-
-  if (!items.length) view.appendChild(el('div', 'empty', `今天没有${DAY_LABEL[kind]}项，点右下角 ＋ 添加`))
-  else for (const item of items) view.appendChild(fitnessRow(item, state.date))
 }
 
 /* ---------------- 日历 ---------------- */
@@ -891,14 +780,6 @@ function syncRepeatFields() {
   for (const field of $$('[data-repeat]')) field.hidden = field.dataset.repeat !== kind
 }
 
-function syncFitnessFields() {
-  const day = $('#fitness-day').value
-  for (const field of $$('#fitness-form [data-fday]')) field.hidden = field.dataset.fday !== day
-
-  const kind = $('#fitness-repeat-kind').value
-  for (const field of $$('#fitness-form [data-frepeat]')) field.hidden = field.dataset.frepeat !== kind
-}
-
 /** 主线和日常是常挂任务：把重复、倒计时、提醒这些选项都收起来，页面更清爽。 */
 function syncTypeFields() {
   const form = $('#task-form')
@@ -992,70 +873,6 @@ function readForm() {
     strong: form.elements.strong.checked,
     leadMinutes: Number.isFinite(leadMinutes) && leadMinutes > 0 ? Math.round(leadMinutes) : null,
     notes: form.elements.notes.value.trim(),
-  }
-}
-
-/* ---------------- 健身项编辑器 ---------------- */
-
-function fillFitnessForm(item, day) {
-  const form = $('#fitness-form')
-  form.reset()
-  $('#fitness-dialog-title').textContent = item ? '编辑健身项' : '新建健身项'
-  form.elements.day.value = item?.day || day || 'strength'
-  form.elements.repeatKind.value = item?.repeat?.kind || 'daily'
-  form.elements.onceDate.value = state.date
-  form.elements.everyN.value = item?.repeat?.n || 2
-  syncFitnessFields()
-  if (!item) return
-
-  form.elements.name.value = item.name
-  form.elements.sets.value = item.sets ?? ''
-  form.elements.reps.value = item.reps ?? ''
-  form.elements.minutes.value = item.minutes ?? ''
-  form.elements.km.value = item.km ?? ''
-  if (item.repeat?.kind === 'once') form.elements.onceDate.value = item.repeat.date
-  if (item.repeat?.kind === 'weekly') {
-    for (const option of form.elements.weeklyDays.options) {
-      option.selected = (item.repeat.days || []).includes(Number(option.value))
-    }
-  }
-  syncFitnessFields()
-}
-
-function openFitnessEditor(item, day) {
-  state.editingFitness = item || null
-  fillFitnessForm(item, day)
-  $('#fitness-dialog').showModal()
-}
-
-function readFitnessForm() {
-  const form = $('#fitness-form')
-  const value = (name) => {
-    const raw = form.elements[name].value
-    if (raw === '') return null
-    const number = Number(raw)
-    return Number.isFinite(number) ? number : null
-  }
-
-  const kind = form.elements.repeatKind.value
-  let repeat
-  if (kind === 'once') repeat = { kind, date: form.elements.onceDate.value || state.date }
-  else if (kind === 'weekly') {
-    const days = Array.from(form.elements.weeklyDays.selectedOptions).map((o) => Number(o.value))
-    repeat = { kind, days: days.length ? days : [new Date().getDay()] }
-  } else if (kind === 'everyN') {
-    repeat = { kind, n: Number(form.elements.everyN.value) || 1, anchor: state.date }
-  } else repeat = { kind: 'daily' }
-
-  const day = form.elements.day.value
-  return {
-    name: form.elements.name.value.trim(),
-    day,
-    sets: day === 'strength' ? value('sets') : null,
-    reps: day === 'strength' ? value('reps') : null,
-    minutes: day === 'cardio' ? value('minutes') : null,
-    km: day === 'cardio' ? value('km') : null,
-    repeat,
   }
 }
 
@@ -1158,8 +975,9 @@ function normalizeHex(value, fallback = '#171a21') {
 const FONT_SCALES = { small: 0.9, normal: 1, large: 1.15, xlarge: 1.3 }
 const TYPE_COLOR_FALLBACK = { urgent: '#f87171', side: '#fb923c', daily: '#4ade80', main: '#4c8dff' }
 
-/** 把字号 / 字重 / 分类颜色写到 CSS 变量上（样式表里全是 rem 和 var）。 */
+/** 把风格 / 深色模式 / 字号 / 字重 / 分类颜色写到根元素上。 */
 function applyAppearance() {
+  applyStyle(state.settings?.style === 'soft' ? 'soft' : 'paper', { dark: Boolean(state.settings?.darkMode) })
   const root = document.documentElement.style
   root.setProperty('--fs', String(FONT_SCALES[state.settings?.fontSize] ?? 1))
   root.setProperty('--task-weight', state.settings?.fontWeight === 'bold' ? '600' : '400')
@@ -1167,6 +985,26 @@ function applyAppearance() {
   for (const type of TASK_TYPES) {
     root.setProperty(`--type-${type}`, normalizeHex(colors[type], TYPE_COLOR_FALLBACK[type]))
   }
+}
+
+/** 一行「文字 + 开关」。 */
+function toggleRow(label, hint, checked, onChange) {
+  const row = el('div', 'setting-row')
+  const text = el('div', 'setting-text')
+  text.append(el('div', 'setting-label', label), el('div', 'setting-hint', hint))
+  const sw = el('button', `switch${checked ? ' on' : ''}`)
+  sw.type = 'button'
+  sw.setAttribute('role', 'switch')
+  sw.setAttribute('aria-checked', checked ? 'true' : 'false')
+  sw.setAttribute('aria-label', label)
+  sw.addEventListener('click', async () => {
+    const next = !sw.classList.contains('on')
+    sw.classList.toggle('on', next)
+    sw.setAttribute('aria-checked', next ? 'true' : 'false')
+    await onChange(next)
+  })
+  row.append(text, sw)
+  return row
 }
 
 function widgetOpacityValue() {
@@ -1376,6 +1214,37 @@ function appearanceCard() {
   const card = el('section', 'card')
   card.appendChild(el('div', 'field-label', '外观'))
 
+  // 风格：两张小预览卡
+  const styleRow = el('div', 'setting-row')
+  const styleText = el('div', 'setting-text')
+  styleText.append(el('div', 'setting-label', '风格'), el('div', 'setting-hint', '切换后整个 App 的外观跟着变'))
+  const tiles = el('div', 'style-tiles')
+  for (const style of listStyles()) {
+    const tile = el('button', `style-tile tile-${style.id}${style.id === state.settings.style ? ' active' : ''}`)
+    tile.type = 'button'
+    tile.dataset.style = style.id
+    tile.appendChild(el('span', 'tile-l1'))
+    tile.appendChild(el('span', 'tile-l2'))
+    tile.appendChild(el('span', 'tile-nm', style.name))
+    tile.addEventListener('click', async () => {
+      state.settings.style = style.id
+      await store.saveSetting('style', style.id)
+      applyAppearance()
+      for (const node of tiles.children) node.classList.toggle('active', node === tile)
+    })
+    tiles.appendChild(tile)
+  }
+  styleRow.append(styleText, tiles)
+  card.appendChild(styleRow)
+
+  card.appendChild(
+    toggleRow('深色模式', '深色底、浅色字，夜间更护眼', Boolean(state.settings.darkMode), async (next) => {
+      state.settings.darkMode = next
+      await store.saveSetting('darkMode', next)
+      applyAppearance()
+    }),
+  )
+
   card.appendChild(
     segmentedRow(
       '字体大小',
@@ -1412,22 +1281,26 @@ function appearanceCard() {
     ),
   )
 
-  card.appendChild(el('div', 'field-label', '任务块颜色'))
+  const colorsRow = el('div', 'setting-row')
+  colorsRow.appendChild(el('span', 'setting-label', '任务块颜色'))
+  const dots = el('div', 'color-dots')
   for (const type of TASK_TYPES) {
-    const row = el('label', 'type-color-row')
-    row.appendChild(el('span', 'setting-label', TYPE_LABEL[type]))
     const input = document.createElement('input')
     input.type = 'color'
+    input.className = 'color-dot'
+    input.title = TYPE_LABEL[type]
+    input.setAttribute('aria-label', `${TYPE_LABEL[type]}颜色`)
     input.value = normalizeHex(state.settings.typeColors?.[type], TYPE_COLOR_FALLBACK[type])
     input.addEventListener('change', async () => {
       state.settings.typeColors = { ...(state.settings.typeColors || {}), [type]: input.value }
       await store.saveSetting('typeColors', state.settings.typeColors)
       applyAppearance()
     })
-    row.appendChild(input)
-    card.appendChild(row)
+    dots.appendChild(input)
   }
-  card.appendChild(el('div', 'muted', '颜色用在任务块标题和任务卡片左侧的色条上。'))
+  colorsRow.appendChild(dots)
+  card.appendChild(colorsRow)
+
   return card
 }
 
@@ -1503,30 +1376,27 @@ function renderSettings() {
   $('#today-summary').textContent = '设置'
 
   view.appendChild(appearanceCard())
-  view.appendChild(backgroundCard())
 
-  // 主题（皮肤）选择：皮肤注册表在 www/themes.js，运行时可用 window.LYTheme 扩展
-  const themeCard = el('section', 'card')
-  themeCard.appendChild(el('div', 'field-label', '主题'))
-  const themeList = el('div', 'theme-list')
-  const activeTheme = currentTheme().id
-  for (const theme of listThemes()) {
-    const option = el('button', `theme-option${theme.id === activeTheme ? ' active' : ''}`, theme.name)
-    option.type = 'button'
-    option.addEventListener('click', () => {
-      applyTheme(theme.id)
-      for (const node of themeList.children) node.classList.toggle('active', node === option)
-    })
-    themeList.appendChild(option)
-  }
-  themeCard.appendChild(themeList)
-  view.appendChild(themeCard)
-
-  const timeCard = el('section', 'card')
-  const timeRow = el('label', 'field row')
-  timeRow.append(el('span', '', '晚间总结时间'))
+  // ---------- 通知 ----------
+  const notifyCard = el('section', 'card')
+  notifyCard.appendChild(el('div', 'field-label', '通知'))
+  notifyCard.appendChild(
+    toggleRow(
+      '通知栏横幅',
+      '通知栏常驻的那一条；关掉不影响闹钟提醒和桌面小组件',
+      state.settings.notificationBanner !== false,
+      async (next) => {
+        state.settings.notificationBanner = next
+        await store.saveSetting('notificationBanner', next)
+        await refreshNotifications()
+      },
+    ),
+  )
+  const timeRow = el('label', 'setting-row')
+  timeRow.append(el('span', 'setting-label', '晚间总结时间'))
   const timeInput = document.createElement('input')
   timeInput.type = 'time'
+  timeInput.className = 'setting-input'
   timeInput.value = state.settings.summaryTime
   timeInput.addEventListener('change', async () => {
     await store.saveSetting('summaryTime', timeInput.value)
@@ -1534,13 +1404,19 @@ function renderSettings() {
     await refreshNotifications()
   })
   timeRow.appendChild(timeInput)
-  timeCard.appendChild(timeRow)
+  notifyCard.appendChild(timeRow)
+  view.appendChild(notifyCard)
 
-  // 截止提前量：全局默认，任务里可以单独覆盖
-  const leadRow = el('label', 'field row')
-  leadRow.append(el('span', '', '截止提前提醒（分钟）'))
+  if (native.isNative()) view.appendChild(soundCard())
+
+  // ---------- 提醒 ----------
+  const reminderCard = el('section', 'card')
+  reminderCard.appendChild(el('div', 'field-label', '提醒'))
+  const leadRow = el('label', 'setting-row')
+  leadRow.append(el('span', 'setting-label', '截止提前提醒（分钟）'))
   const leadInput = document.createElement('input')
   leadInput.type = 'number'
+  leadInput.className = 'setting-input'
   leadInput.min = '1'
   leadInput.max = '10080'
   leadInput.inputMode = 'numeric'
@@ -1554,10 +1430,10 @@ function renderSettings() {
     await refreshNotifications()
   })
   leadRow.appendChild(leadInput)
-  timeCard.appendChild(leadRow)
-  timeCard.appendChild(el('div', 'muted', '任务里填了「提前提醒」就以任务为准，留空则用这里。'))
+  reminderCard.appendChild(leadRow)
+  reminderCard.appendChild(el('div', 'setting-hint', '任务里填了「提前提醒」就以任务为准，留空则用这里。'))
 
-  timeCard.appendChild(el('div', 'field-label', '倒计时颜色'))
+  reminderCard.appendChild(el('div', 'field-label', '倒计时颜色'))
   const legend = el('div', 'legend')
   for (const [level, text] of [
     ['calm', '> 48 小时'],
@@ -1566,90 +1442,18 @@ function renderSettings() {
     ['orange', '4–1 小时'],
     ['red', '< 1 小时'],
   ]) legend.appendChild(el('span', `chip chip-${level}`, text))
-  timeCard.appendChild(legend)
-  view.appendChild(timeCard)
+  reminderCard.appendChild(legend)
+  view.appendChild(reminderCard)
 
-  // 健身：轮换基准 + 整块提醒（最多 3 个时间点）
-  const fitnessCard = el('section', 'card')
-  fitnessCard.appendChild(el('div', 'field-label', '健身'))
-  const anchorLine = el(
-    'div',
-    'muted',
-    `轮换基准 ${state.settings.fitnessAnchor || '未设置'} · 今天应是${DAY_LABEL[rotationFor(state.settings.fitnessAnchor, state.date)]}`,
-  )
-  fitnessCard.appendChild(anchorLine)
-  const resetAnchor = el('button', 'ghost', '把今天设为力量日基准')
-  resetAnchor.type = 'button'
-  resetAnchor.addEventListener('click', async () => {
-    state.settings.fitnessAnchor = state.date
-    state.settings.fitnessOverride = null
-    await store.saveSetting('fitnessAnchor', state.date)
-    await store.saveSetting('fitnessOverride', null)
-    await render()
-    await refreshNotifications()
-  })
-  fitnessCard.appendChild(resetAnchor)
+  // ---------- 背景 ----------
+  view.appendChild(backgroundCard())
 
-  fitnessCard.appendChild(el('div', 'field-label', '健身提醒（整块，最多 3 个）'))
-  const rows = []
-  const existing = [...(state.settings.fitnessReminders || [])]
-  for (let index = 0; index < 3; index += 1) {
-    const reminder = existing[index] || { time: '', repeat: 'daily', date: '' }
-    const row = el('div', 'reminder-row')
-    const time = document.createElement('input')
-    time.type = 'time'
-    time.value = reminder.time || ''
-    const repeat = document.createElement('select')
-    for (const [value, label] of [
-      ['daily', '每天'],
-      ['once', '一次性'],
-    ]) {
-      const option = document.createElement('option')
-      option.value = value
-      option.textContent = label
-      if (reminder.repeat === value) option.selected = true
-      repeat.appendChild(option)
-    }
-    const date = document.createElement('input')
-    date.type = 'date'
-    date.value = reminder.date || ''
-    date.hidden = reminder.repeat !== 'once'
-    repeat.addEventListener('change', () => {
-      date.hidden = repeat.value !== 'once'
-    })
-    row.append(time, repeat, date)
-    rows.push({ time, repeat, date })
-    fitnessCard.appendChild(row)
-  }
-  const saveFitness = el('button', 'primary', '保存健身提醒')
-  saveFitness.type = 'button'
-  saveFitness.addEventListener('click', async () => {
-    const next = []
-    for (const row of rows) {
-      if (!row.time.value) continue
-      next.push({
-        time: row.time.value,
-        repeat: row.repeat.value,
-        date: row.repeat.value === 'once' ? row.date.value : '',
-      })
-    }
-    state.settings.fitnessReminders = next.slice(0, 3)
-    await store.saveSetting('fitnessReminders', state.settings.fitnessReminders)
-    await refreshNotifications()
-    saveFitness.textContent = '已保存'
-    setTimeout(() => {
-      saveFitness.textContent = '保存健身提醒'
-    }, 1500)
-  })
-  fitnessCard.appendChild(saveFitness)
-  view.appendChild(fitnessCard)
-
-  // 通知与权限（仅安卓 App 显示）
+  // ---------- 权限与保活 / 桌面小组件（仅安卓） ----------
   if (native.isNative()) {
-    const notifyCard = el('section', 'card')
-    notifyCard.appendChild(el('div', 'field-label', '通知与提醒'))
+    const permCard = el('section', 'card')
+    permCard.appendChild(el('div', 'field-label', '权限与保活'))
     const statusLine = el('div', 'muted', '点「检查权限」查看当前状态')
-    notifyCard.appendChild(statusLine)
+    permCard.appendChild(statusLine)
 
     const row = el('div', 'actions')
     const checkBtn = el('button', 'ghost', '检查权限')
@@ -1673,20 +1477,18 @@ function renderSettings() {
     })
 
     row.append(checkBtn, requestBtn)
-    notifyCard.appendChild(row)
+    permCard.appendChild(row)
 
     const batteryBtn = el('button', 'ghost', '电池优化设置（保活）')
     batteryBtn.type = 'button'
     batteryBtn.addEventListener('click', () => native.openBatterySettings())
-    notifyCard.appendChild(batteryBtn)
-    notifyCard.appendChild(
+    permCard.appendChild(batteryBtn)
+    permCard.appendChild(
       el('div', 'muted', '荣耀/华为还需在「应用启动管理」里允许自启动，否则提醒可能被系统延迟。'),
     )
-    view.appendChild(notifyCard)
+    view.appendChild(permCard)
 
-    view.appendChild(soundCard())
-
-    // 桌面小组件的外观（仅安卓）：颜色 + 不透明度，跟着 syncState 一起下发给原生
+    // 桌面小组件的外观：颜色 + 不透明度，跟着 syncState 一起下发给原生
     const widgetCard = el('section', 'card')
     widgetCard.appendChild(el('div', 'field-label', '桌面小组件'))
 
@@ -1733,25 +1535,9 @@ function renderSettings() {
     view.appendChild(widgetCard)
   }
 
-  const updateCard = el('section', 'card')
-  updateCard.appendChild(el('div', 'field-label', `版本 ${state.version}`))
-  const updateStatus = el('div', 'muted', '尚未检查')
-  updateStatus.id = 'update-status'
-  updateCard.appendChild(updateStatus)
-
-  const updateActions = el('div', 'actions')
-  const checkBtn = el('button', 'primary', '检查更新')
-  checkBtn.type = 'button'
-  checkBtn.addEventListener('click', checkUpdate)
-  const installBtn = el('button', 'ghost', '下载并安装')
-  installBtn.type = 'button'
-  installBtn.addEventListener('click', installUpdate)
-  updateActions.append(checkBtn, installBtn)
-  updateCard.appendChild(updateActions)
-  view.appendChild(updateCard)
-
+  // ---------- 数据 ----------
   const backupCard = el('section', 'card')
-  backupCard.appendChild(el('div', 'field-label', '备份'))
+  backupCard.appendChild(el('div', 'field-label', '数据'))
   const exportBtn = el('button', 'primary', '导出备份')
   exportBtn.type = 'button'
   exportBtn.addEventListener('click', async () => {
@@ -1796,6 +1582,24 @@ function renderSettings() {
   backupCard.appendChild(importBtn)
   backupCard.appendChild(el('div', 'muted', '导入会清空现有数据再写入，背景图也会一起恢复。'))
   view.appendChild(backupCard)
+
+  // ---------- 关于 ----------
+  const updateCard = el('section', 'card')
+  updateCard.appendChild(el('div', 'field-label', `关于 · 版本 ${state.version}`))
+  const updateStatus = el('div', 'muted', '尚未检查')
+  updateStatus.id = 'update-status'
+  updateCard.appendChild(updateStatus)
+
+  const updateActions = el('div', 'actions')
+  const checkBtn = el('button', 'primary', '检查更新')
+  checkBtn.type = 'button'
+  checkBtn.addEventListener('click', checkUpdate)
+  const installBtn = el('button', 'ghost', '下载并安装')
+  installBtn.type = 'button'
+  installBtn.addEventListener('click', installUpdate)
+  updateActions.append(checkBtn, installBtn)
+  updateCard.appendChild(updateActions)
+  view.appendChild(updateCard)
 }
 
 /** 备份文件里有什么，导入前让人一眼看清。 */
@@ -1803,7 +1607,6 @@ function summarizeBackup(payload) {
   const data = payload?.data || payload || {}
   const labels = {
     tasks: '任务',
-    fitness: '健身项',
     occurrences: '完成记录',
     cards: '记录卡',
     journal: '每日总结',
@@ -1825,13 +1628,12 @@ function updateTopbar() {
   const busy = Boolean(state.settings?.busy)
   busyBtn.textContent = busy ? '繁忙中' : '空闲'
   busyBtn.classList.toggle('busy', busy)
-  $('#add-task').setAttribute('aria-label', state.tab === 'fitness' ? '新建健身项' : '新建任务')
+  $('#add-task').setAttribute('aria-label', '新建任务')
 }
 
 async function render() {
   updateTopbar()
   if (state.tab === 'today') renderToday()
-  else if (state.tab === 'fitness') renderFitness()
   else if (state.tab === 'calendar') await renderCalendar()
   else if (state.tab === 'records') await renderRecords()
   else if (state.tab === 'stats') await renderStats()
@@ -1916,12 +1718,6 @@ async function detectVersion() {
   }
 }
 
-async function ensureFitnessAnchor() {
-  if (state.settings.fitnessAnchor) return
-  state.settings.fitnessAnchor = state.date
-  await store.saveSetting('fitnessAnchor', state.date)
-}
-
 /** 系统日期翻天后自动跟上（App 常驻后台时不至于一直停在前一天）。 */
 async function handleDateRollover() {
   const today = dateKey()
@@ -1935,13 +1731,9 @@ async function handleDateRollover() {
 }
 
 async function boot() {
-  applyTheme(currentTheme().id, { persist: false })
   await detectVersion()
   await reload()
 
-  const migrated = await store.migrateFitnessTasks()
-  if (migrated) await reload()
-  await ensureFitnessAnchor()
   applyAppearance()
   await loadBackground()
   // 上次在通知栏上点的「繁忙/空闲」可能还没记账
@@ -1964,8 +1756,7 @@ async function boot() {
   })
 
   $('#add-task').addEventListener('click', () => {
-    if (state.tab === 'fitness') openFitnessEditor(null, dayKind(state.settings, state.date))
-    else if (state.tab === 'calendar') openEditor(null, state.calendarDate)
+    if (state.tab === 'calendar') openEditor(null, state.calendarDate)
     else openEditor(null, state.date)
   })
   $('#busy-toggle').addEventListener('click', toggleBusy)
@@ -1973,10 +1764,6 @@ async function boot() {
   $('#cancel-task').addEventListener('click', () => $('#task-dialog').close())
   $('#repeat-kind').addEventListener('change', syncRepeatFields)
   $('#task-type').addEventListener('change', syncTypeFields)
-
-  $('#cancel-fitness').addEventListener('click', () => $('#fitness-dialog').close())
-  $('#fitness-day').addEventListener('change', syncFitnessFields)
-  $('#fitness-repeat-kind').addEventListener('change', syncFitnessFields)
 
   $('#summary-later').addEventListener('click', () => $('#summary-dialog').close())
   $('#summary-form').addEventListener('submit', async (event) => {
@@ -2024,20 +1811,6 @@ async function boot() {
       : { ...data, id: crypto.randomUUID(), createdAt: new Date().toISOString(), order: nextOrderFor(data.type) }
     await store.saveTask(task)
     $('#task-dialog').close()
-    await reload()
-    await render()
-    await refreshNotifications()
-  })
-
-  $('#fitness-form').addEventListener('submit', async (event) => {
-    event.preventDefault()
-    const data = readFitnessForm()
-    if (!data.name) return
-    const item = state.editingFitness
-      ? { ...state.editingFitness, ...data }
-      : { ...data, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
-    await store.saveFitnessItem(item)
-    $('#fitness-dialog').close()
     await reload()
     await render()
     await refreshNotifications()

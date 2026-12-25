@@ -18,6 +18,7 @@ export async function syncState({
   widgetBody,
   widgetColor,
   widgetOpacity,
+  bannerVisible,
 }) {
   const api = plugin()
   if (!api) return null
@@ -32,6 +33,7 @@ export async function syncState({
       widgetBody,
       widgetColor,
       widgetOpacity,
+      bannerVisible,
     })
   } catch (error) {
     console.warn('[native] syncState 失败', error)

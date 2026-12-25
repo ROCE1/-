@@ -54,13 +54,14 @@
             android:name=".BusyToggleReceiver"
             android:exported="false" />
 
-        <!-- 开机后把闹钟注册回去 -->
+        <!-- 开机 / 升级 APK 后把闹钟与常驻通知挂回去 -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
