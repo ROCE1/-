@@ -159,7 +159,7 @@ node scripts/ci-status.mjs [tag] --wait     # 等到出包：latest.yml 每 20s 
   3 = 超时。
 - 参考时长：推 tag 后正常 **4–7 分钟**（0.10.0 4m58s、0.10.1 6m22s；失败那次 4m03s）。
 - 额度不够时（403）→ 只靠 latest.yml 判断版本是否到位，等 reset 再查 run。
-- `scripts/ci-status.mjs` 的 ETag 缓存写在系统 temp（`dsh-app-ci-status-cache.json`）。
+- ~~ETag 缓存~~已去掉（见上：304 也扣额度、jobs 304 还会给旧 body）。
 
 ## 约定
 
