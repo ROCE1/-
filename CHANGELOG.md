@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.11.1 — 2026-12-27
+
+- **新图标：DeepSeek 大肥鱼 · Q版蓝女仆（正面）** —— 浅蓝渐变底 + 正面 Q 版全身 + 星点
+  - 素材「AI 萌图 · 大肥鱼娘三视图设定集」的 **05 Q版蓝女仆**（原角色 上善无形「溟月」→ ZipZipPipe 女仆鲸鱼娘，CC BY-NC-SA 4.0）
+  - 一次生成全套：PWA 图标（圆角 512/192 + maskable 512）、Windows icon.ico / png、
+    Android mipmap（圆角 / 圆形 / 自适应前景 + 背景色）
+  - 之前 Android 桌面图标其实一直是 Capacitor 默认的灰底 X（只换了 www 里的 PWA 图标）；这次一起换掉
+  - `scripts/make-icons.py` 重写：从三视图原图裁正面 → 抠白底 → 合成；以后要改图标重跑它
+  - 顺手加了 favicon；manifest 的 maskable 用单独带安全区的 512 图
+
 ## 0.11.0 — 2026-12-27
 
 - **修复：添加任务的「＋」按钮会被滑动下来的任务条遮住**（0.10.0 给任务行加了 `z-index:1`，FAB 没设 z-index）

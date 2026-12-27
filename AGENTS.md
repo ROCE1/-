@@ -166,6 +166,11 @@ node scripts/ci-status.mjs [tag] --wait     # 等到出包：latest.yml 每 20s 
 - 版本号在 `package.json` 的 `version`，语义化：修 bug +1 末位，加功能 +1 中位。
 - 每次发版：改版本 → 构建 → 更新 `CHANGELOG.md` → 传 Release。
 - 前端不做复杂构建（没有 Vite/webpack）；真需要框架时再引入，并同步改 `webDir`。
+- **图标（0.11.1 起）**：`scripts/make-icons.py` 从 `docs/design/icon/refs/whalegirl-05-chibi-blue-maid-orig.webp`
+  的正面（三视图左图，BOX=(15,32,350,468)）抠白底生成全套 —— `www/icons/icon-{192,512}.png`（圆角）、
+  `icon-maskable-512.png`（全出血安全区）、`build/icon.png|ico`、Android `mipmap-*/ic_launcher{,_round,_foreground}.png`
+  和 `values/ic_launcher_background.xml`（#E4F2FF）。素材 CC BY-NC-SA 4.0，署意见 `docs/design/icon/README.md`。
+  改完图标重跑它，并同步 `index.html` 的 `?v=`。
 - `app.config.json` 里的 owner/repo 为空时，更新检查会明确返回“未配置”，不会假装成功。
 
 ## 前端结构与数据（0.5.0 起）

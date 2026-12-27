@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>DSH App 图标预览 · Q版蓝女仆</title>
+<style>
+  body { margin: 0; width: 1280px; background: #F2F3F6; color: #1D2230; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; padding: 26px 30px 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .lead { color: #6C7485; font-size: 13px; margin: 0 0 18px; }
+  .row { display: flex; gap: 26px; align-items: flex-end; }
+  .item { text-align: center; }
+  .item span { display: block; margin-top: 8px; font-size: 12px; color: #6C7485; }
+  .big img { width: 340px; height: 340px; border-radius: 78px; }
+  .sizes { display: flex; gap: 18px; align-items: flex-end; }
+  .sizes img { display: block; }
+  .r48 { width: 48px; height: 48px; }
+  .r96 { width: 96px; height: 96px; }
+  .r192 { width: 192px; height: 192px; }
+  .round img { width: 170px; height: 170px; }
+  .mask { border-radius: 50%; overflow: hidden; width: 170px; height: 170px; }
+  .mask img { width: 170px; height: 170px; }
+  .adaptive { width: 170px; height: 170px; border-radius: 50%; overflow: hidden; background: #E4F2FF; display: flex; align-items: center; justify-content: center; }
+  .adaptive img { width: 170px; height: 170px; }
+  .note { margin-top: 16px; color: #6C7485; font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <h1>DSH App 新图标 · DeepSeek 大肥鱼（Q版蓝女仆 正面）</h1>
+  <p class="lead">素材：「AI 萌图 · 大肥鱼娘三视图设定集」05 Q版蓝女仆 · 原角色 上善无形「溟月」→ ZipZipPipe 女仆鲸鱼娘 · CC BY-NC-SA 4.0</p>
+  <div class="row">
+    <div class="item big"><img src="../../../www/icons/icon-512.png"><span>icon-512（PWA any）</span></div>
+    <div class="item">
+      <div class="sizes">
+        <img class="r192" src="../../../www/icons/icon-192.png"><img class="r96" src="../../../www/icons/icon-192.png"><img class="r48" src="../../../www/icons/icon-192.png">
+      </div>
+      <span>192 / 96 / 48（实际像素）</span>
+    </div>
+  </div>
+  <div class="row" style="margin-top:26px">
+    <div class="item"><img src="../../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="170" height="170"><span>Android 圆形</span></div>
+    <div class="item"><div class="mask"><img src="../../../www/icons/icon-maskable-512.png"></div><span>maskable（圆形裁切模拟）</span></div>
+    <div class="item"><div class="adaptive"><img src="../../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"></div><span>Android 自适应（前景 + #E4F2FF 背景）</span></div>
+    <div class="item"><img src="../../../android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="170" height="170" style="border-radius:38px"><span>Android legacy 圆角</span></div>
+  </div>
+  <div class="note">母版 1024×1024 · docs/design/icon/icon-master-1024.png</div>
+</body>
+</html>
