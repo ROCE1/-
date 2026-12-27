@@ -136,6 +136,29 @@ core.sshCommand  ssh -i D:/dev/.ssh/id_ed25519_dshapp -o IdentitiesOnly=yes -o U
   `https://gh-proxy.com/https://raw.githubusercontent.com/ROCE1/-/ci-logs/ci-failure.log` 读
 - NSIS 默认 solid 压缩在 runner 上曾被杀，现用 `compression: store`（包 ~117 MB，稳定优先）
 
+## 查 CI 状态（2026-12-27 起的网络环境）
+
+本机实测（别再走「直连」）：
+
+- `github.com` 443 超时、`raw.githubusercontent.com` reset → **直连不通**。
+  系统里 `127.0.0.1:7890` 的代理地址还在，但 ProxyEnable=0、端口没监听（12/25 那次能连多半是代理开着）。
+- `api.github.com` 通，匿名 60 次/小时 → 查 run 状态只能省着用。**实测 304 也照样扣额度**
+  （文档说 conditional 不计，实测 remain 45→44），不要靠 ETag 省。
+- `gh-proxy.com` 通但会缓存：拿 latest.yml **必须带 `?t=时间戳`**，否则会一直看到旧版本。
+- `cdn.jsdelivr.net` 通：读 ci-logs 分支的 raw 文件（`…/gh/ROCE1/-@ci-logs/ci-failure.log`）。
+
+```bash
+node scripts/ci-status.mjs [tag]            # 状态 + latest.yml + Release 资产
+node scripts/ci-status.mjs [tag] --wait     # 等到出包：latest.yml 每 20s 看一次（不花额度），
+                                            # api 每 45s 才查一次；2 分钟没变化 → 打印当前步骤，退出码 2
+```
+
+- 退出码：0 成功；1 失败（会打印步骤明细 + ci-failure.log 末尾）；2 = 2 分钟无进展（按用户部署要马上汇报）；
+  3 = 超时。
+- 参考时长：推 tag 后正常 **4–7 分钟**（0.10.0 4m58s、0.10.1 6m22s；失败那次 4m03s）。
+- 额度不够时（403）→ 只靠 latest.yml 判断版本是否到位，等 reset 再查 run。
+- `scripts/ci-status.mjs` 的 ETag 缓存写在系统 temp（`dsh-app-ci-status-cache.json`）。
+
 ## 约定
 
 - 版本号在 `package.json` 的 `version`，语义化：修 bug +1 末位，加功能 +1 中位。
