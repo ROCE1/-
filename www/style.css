@@ -314,6 +314,42 @@ body::before {
   color: var(--type-main);
 }
 
+/* 滞留区：到点还没完成的任务 */
+.group-lingering .group-title {
+  color: var(--chip-danger);
+}
+
+.group-lingering .task {
+  border-color: var(--line);
+}
+
+:root[data-style="paper"] .group-lingering .task {
+  border-left: 3px solid var(--chip-danger);
+}
+
+.linger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.mini-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.733rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.mini-btn.danger {
+  color: var(--chip-danger);
+}
+
 /* 纸感风格保留任务卡左侧的类型色条；柔雾不加 */
 :root[data-style="paper"] .group-urgent .task {
   border-left: 3px solid var(--type-urgent);
@@ -1470,6 +1506,9 @@ button.ghost.danger {
   bottom: calc(64px + env(safe-area-inset-bottom) + 16px);
   width: 50px;
   height: 50px;
+  padding: 0;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
   border: 0;
   background: linear-gradient(180deg, var(--accent), var(--accent-2));
@@ -1478,10 +1517,11 @@ button.ghost.danger {
   line-height: 1;
   box-shadow: 0 8px 20px rgba(58, 116, 224, 0.30);
   cursor: pointer;
+  z-index: 30;
 }
 
 :root[data-style="soft"] .fab {
-  border-radius: 18px;
+  border-radius: 50%;
   box-shadow: 0 12px 26px rgba(108, 99, 255, 0.38);
   bottom: calc(88px + env(safe-area-inset-bottom));
 }
@@ -1553,12 +1593,7 @@ button.ghost.danger {
   min-width: 0;
 }
 
-.field input[type="text"],
-.field input[type="search"],
-.field input[type="date"],
-.field input[type="time"],
-.field input[type="number"],
-.field input[type="datetime-local"],
+.field input:not([type="checkbox"]),
 .field select,
 .field textarea {
   width: 100%;

@@ -231,57 +231,38 @@ async function main() {
     await waitFor(() => evaluate(`document.body.innerText.includes('已完成 1 / 2')`), { label: '任务完成计数' })
     check('任务勾选后计数更新', true)
 
-    // 四个分区：紧急 / 支线 / 日常 / 主线
+    // 五个分区：紧急 / 支线 / 日常 / 主线 / 滞留
     const sectionText = await evaluate(`document.querySelector('#view').innerText`)
     check(
-      '今日有四个分区',
-      ['紧急', '支线', '日常', '主线'].every((label) => sectionText.includes(label)),
+      '今日有五个分区（含滞留区）',
+      ['紧急', '支线', '日常', '主线', '滞留'].every((label) => sectionText.includes(label)),
       sectionText.slice(0, 80),
     )
     const sectionOrder = await evaluate(
       `Array.from(document.querySelectorAll('#view .group-title')).map((n) => n.textContent).join('|')`,
     )
-    check('分区顺序 紧急→支线→日常→主线', sectionOrder === '紧急|支线|日常|主线', sectionOrder)
+    check('分区顺序 紧急→支线→日常→主线→滞留', sectionOrder === '紧急|支线|日常|主线|滞留', sectionOrder)
 
-    // 表单精简：日常/主线收起倒计时等选项，紧急/支线才显示
+    // 0.11.0 表单精简：没有「重复 / 日期 / 提前提醒 / 强提醒」
     await evaluate(`document.querySelector('#add-task').click()`)
     await waitFor(() => evaluate(`document.querySelector('#task-dialog')?.open === true`), { label: '任务弹窗' })
-    // 注意要看计算后的 display：光有 hidden 属性、被 CSS 盖掉的话屏幕上是能看见的（0.9.0 之前就是这个 bug）
-    const visibleAdvCount = async (type) => {
-      await evaluate(`
-        (() => {
-          const form = document.querySelector('#task-form')
-          form.elements.type.value = '${type}'
-          form.elements.type.dispatchEvent(new Event('change', { bubbles: true }))
-        })()
-      `)
-      return evaluate(
-        `Array.from(document.querySelectorAll('#task-form [data-adv]')).filter((n) => getComputedStyle(n).display !== 'none').length`,
-      )
-    }
-    check('日常类型收起提醒/倒计时选项', (await visibleAdvCount('daily')) === 0)
-    check('主线类型收起提醒/倒计时选项', (await visibleAdvCount('main')) === 0)
-    check('紧急类型展开全部选项', (await visibleAdvCount('urgent')) > 0)
-
-    // 重复子选项只在对应类型下显示（截图里「仅一次」还显示星期/间隔，就是这个 bug）
-    const repeatSubCount = await evaluate(`
+    const removedFields = await evaluate(`
       (() => {
         const form = document.querySelector('#task-form')
-        form.elements.repeatKind.value = 'once'
-        form.elements.repeatKind.dispatchEvent(new Event('change', { bubbles: true }))
-        return Array.from(document.querySelectorAll('#task-form [data-repeat]')).filter(
-          (n) => getComputedStyle(n).display !== 'none',
-        ).length
+        return ['repeatKind', 'onceDate', 'leadMinutes', 'strong', 'weeklyDays', 'everyN'].filter((name) => !!form.elements[name])
       })()
     `)
-    check('重复子选项只显示当前那一个', repeatSubCount === 1, `同时显示 ${repeatSubCount} 个`)
+    check('表单没有重复/日期/提醒字段', removedFields.length === 0, JSON.stringify(removedFields))
+    const formFields = await evaluate(
+      `Array.from(document.querySelector('#task-form').elements).filter((n) => n.name).map((n) => n.name).join(',')`,
+    )
+    check('表单只剩 标题/类型/截止时间/备注', formFields === 'title,type,deadline,notes', formFields)
 
-    // 顺手用「日常」建一条
+    // 用「日常」建一条（不设截止 → 会一直挂着）
     await evaluate(`
       (() => {
         const form = document.querySelector('#task-form')
         form.elements.type.value = 'daily'
-        form.elements.type.dispatchEvent(new Event('change', { bubbles: true }))
         form.elements.title.value = '喝水'
         form.requestSubmit()
       })()
@@ -355,6 +336,92 @@ async function main() {
     await waitFor(() => evaluate(`!document.querySelector('.group-daily .task-title')?.textContent?.includes('喝水' ) && !document.body.innerText.includes('喝水')`), { label: '左滑删除' })
     check('点删除能删掉任务', true)
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
+    // 0.11.0 滞留区：过期未完成 → 滞留；能编辑 / 重回当前任务 / 删除
+    await evaluate(`document.querySelector('#add-task').click()`)
+    await waitFor(() => evaluate(`document.querySelector('#task-dialog')?.open === true`), { label: '滞留测试建任务' })
+    await evaluate(`
+      (() => {
+        const form = document.querySelector('#task-form')
+        form.elements.title.value = '滞留测试'
+        form.elements.type.value = 'side'
+        form.elements.deadline.value = '2020-01-01T10:00'
+        form.requestSubmit()
+      })()
+    `)
+    await waitFor(() => evaluate(`!!document.querySelector('.group-lingering .task-title')`), { label: '过期任务进滞留区' })
+    check(
+      '过期未完成的任务进了滞留区',
+      await evaluate(`document.querySelector('.group-lingering').innerText.includes('滞留测试')`),
+    )
+    check('滞留任务不在原分区', await evaluate(`!document.querySelector('.group-side').innerText.includes('滞留测试')`))
+    check(
+      '滞留任务有 重回/编辑/删除 三个按钮',
+      await evaluate(
+        `['重回当前任务','编辑','删除'].every((t) => Array.from(document.querySelectorAll('.group-lingering .mini-btn')).some((b) => b.textContent === t))`,
+      ),
+    )
+
+    // 编辑
+    await evaluate(`
+      Array.from(document.querySelectorAll('.group-lingering .mini-btn')).find((b) => b.textContent === '编辑').click()
+    `)
+    await waitFor(() => evaluate(`document.querySelector('#task-dialog')?.open === true`), { label: '滞留任务编辑弹窗' })
+    await evaluate(`
+      (() => {
+        const form = document.querySelector('#task-form')
+        form.elements.title.value = '滞留测试改'
+        form.requestSubmit()
+      })()
+    `)
+    await waitFor(() => evaluate(`document.querySelector('.group-lingering')?.innerText.includes('滞留测试改')`), {
+      label: '滞留任务编辑生效',
+    })
+    check('滞留任务可以编辑', true)
+
+    // 重回当前任务（清掉截止时间，回到原分区）
+    await evaluate(`
+      Array.from(document.querySelectorAll('.group-lingering .mini-btn')).find((b) => b.textContent === '重回当前任务').click()
+    `)
+    await waitFor(() => evaluate(`document.querySelector('.group-side')?.innerText.includes('滞留测试改')`), {
+      label: '重回当前任务',
+    })
+    check('重回当前任务：回到原分区', true)
+    check('重回后滞留区清空', await evaluate(`document.querySelector('.group-lingering .task-title') === null`))
+
+    // 再建一条过期的，用「删除」按钮删掉
+    await evaluate(`document.querySelector('#add-task').click()`)
+    await waitFor(() => evaluate(`document.querySelector('#task-dialog')?.open === true`), { label: '再建滞留任务' })
+    await evaluate(`
+      (() => {
+        const form = document.querySelector('#task-form')
+        form.elements.title.value = '滞留删除测试'
+        form.elements.type.value = 'side'
+        form.elements.deadline.value = '2020-01-01T10:00'
+        form.requestSubmit()
+      })()
+    `)
+    await waitFor(() => evaluate(`document.querySelector('.group-lingering')?.innerText.includes('滞留删除测试')`), {
+      label: '第二条滞留任务',
+    })
+    await evaluate(`
+      Array.from(document.querySelectorAll('.group-lingering .mini-btn')).find((b) => b.textContent === '删除').click()
+    `)
+    await waitFor(() => evaluate(`!document.body.innerText.includes('滞留删除测试')`), { label: '滞留任务删除' })
+    check('滞留任务可以删除', true)
+
+    // FAB：不被任务条遮住、加号居中（0.10.0 里任务行 z-index:1 把它盖住了）
+    const fabStyle = await evaluate(`
+      (() => {
+        const fab = document.querySelector('#add-task')
+        const s = getComputedStyle(fab)
+        const r = fab.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return { z: s.zIndex, display: s.display, radius: s.borderRadius, hitFab: hit === fab || fab.contains(hit) }
+      })()
+    `)
+    check('FAB 不被任务条遮挡（z-index / 命中）', fabStyle.z === '30' && fabStyle.hitFab, JSON.stringify(fabStyle))
+    check('FAB 加号居中（grid 居中 + 正圆）', fabStyle.display === 'grid' && fabStyle.radius === '50%', JSON.stringify(fabStyle))
 
     // 繁忙 / 空闲切换（顺手给统计页造一条 session）
     await evaluate(`document.querySelector('#busy-toggle').click()`)

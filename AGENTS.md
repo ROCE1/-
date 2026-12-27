@@ -8,7 +8,7 @@
 www/                  唯一的前端源（HTML/CSS/JS 模块，无构建步骤）
   index.html          五个页签 + 四个弹窗
   app.js              界面与交互（唯一控制器，改功能基本都在这）
-  model.js            任务/重复规则/倒计时/手动排序的纯逻辑
+  model.js            任务生命周期/倒计时/手动排序的纯逻辑（0.11.0 起没有重复规则）
   calendar.js         月历网格的纯逻辑
   stats.js            统计（忙碌区间合并与裁剪、占比）的纯逻辑
   store.js            IndexedDB（v2）读写与领域封装
@@ -184,11 +184,17 @@ node scripts/ci-status.mjs [tag] --wait     # 等到出包：latest.yml 每 20s 
   `settings.leadMinutes`（默认 15），都没有才兜底 15 分钟。
 - **备份导入**：`store.exportAll()` 会把背景图 Blob 转成 dataURL（JSON 存不了 Blob），
   `importAll()` 再转回 Blob；导入只覆盖备份里存在的表，导入前必须让用户确认。
-- **任务类型**：`urgent` / `side` 可排期（重复、截止、提醒），`daily` / `main` 是常挂
-  （表单里收起这些选项，保存时强制 `repeat: {kind:'daily'}`、无截止）。分区顺序固定为
-  紧急 → 支线 → 日常 → 主线（`model.TYPE_ORDER`）。
-- **24 小时自动升级**：非常挂任务在截止前 24 小时内会被 `projectDay` 投到紧急区
-  （`model.escalatesToUrgent`），过期的一直留在紧急区；看历史日期时不升级。
+- **任务类型**：`urgent` / `side` / `daily` / `main` 现在只是分类（分区顺序：`model.TYPE_ORDER`）。
+  **0.11.0 起没有「重复」「日期」「提前提醒」「强提醒」**：新建表单只剩 标题 / 类型 / 截止时间 / 备注，
+  新任务的 `repeat` 固定写 `{kind:'once', date: 创建当天（或日历里选的那天）}`，model 只把它当**开始日**。
+- **任务生命周期（0.11.0）**：`taskStart(task)` = 开始日（新数据 `repeat.date`；老数据 daily/weekly 用
+  `createdAt` 那天、everyN 用 `anchor`）；从那天起每天都出现，不再「过期消失」；`isOverdue(task)` →
+  `projectDay` 把「今天 && 未完成 && 已过 deadline」的放进 `groups.lingering`（**滞留区**，渲染在四个类型之后）。
+  看别的日期不判滞留。**「重回当前任务」= 把 `deadline` 清成 null**（`store.saveTask`）→ 回原类型分区；
+  滞留卡片上还有 编辑 / 删除 按钮。`DAY_ORDER`/`DAY_LABELS` 含 `lingering`（小组件清单末尾「滞留 …」）。
+- **24 小时自动升级**：0.11.0 起所有类型通用（没有「常挂任务」例外了）：截止前 24 小时内且未完成的会被
+  `projectDay` 投到紧急区（`model.escalatesToUrgent`）；已经过期的先被滞留区接走；看历史日期时不升级。
+- **日历打点（0.11.0）**：不再用 `hasAnyTask` 投影打点（任务常驻后每天都有点），改成标「开始那天 + 截止那天」。
 - **常驻通知只显示一条**：`model.nearestDeadline()` 在 紧急/支线/日常 里挑截止最近且未完成的那条，
   主线永远不上横幅。
 - **外观（0.10.0 起）**：风格 `settings.style`（`paper` 纸感 | `soft` 柔雾，默认 paper）+ 独立开关

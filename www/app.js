@@ -2,14 +2,15 @@ import {
   dateKey,
   countdown,
   dayLines,
-  hasAnyTask,
   leadMinutesFor,
   moveInList,
   nearestDeadline,
   projectDay,
+  taskStart,
   weekdayOf,
   TYPE_LABELS,
   TYPE_ORDER,
+  LINGER,
 } from './model.js'
 import * as store from './store.js'
 import * as native from './native.js'
@@ -22,8 +23,8 @@ const WEEK_LABEL = ['周日', '周一', '周二', '周三', '周四', '周五', 
 // 紧急 → 支线 → 日常 → 主线（界面和通知都用这个顺序）
 const TASK_TYPES = TYPE_ORDER
 const TYPE_LABEL = TYPE_LABELS
-// 主线和日常是常挂任务：表单里不显示截止/重复/提醒这些选项
-const ALWAYS_ON_TYPES = ['main', 'daily']
+// 分区标题：四个类型 + 最后的滞留区
+const GROUP_LABEL = { ...TYPE_LABELS, [LINGER]: '滞留' }
 const MAX_BG_EDGE = 1600
 
 const state = {
@@ -102,8 +103,9 @@ async function refreshNotifications() {
   const busy = Boolean(state.settings?.busy)
   const line = panelLine(groups)
 
-  const total = TASK_TYPES.reduce((sum, type) => sum + groups[type].length, 0)
-  const doneCount = TASK_TYPES.reduce((sum, type) => sum + groups[type].filter((i) => i.done).length, 0)
+  const allEntries = [...TASK_TYPES, LINGER].flatMap((type) => groups[type] || [])
+  const total = allEntries.length
+  const doneCount = allEntries.filter((i) => i.done).length
 
   await native.syncState({
     title: line || '今日任务',
@@ -278,6 +280,38 @@ function taskRow(entry, date, options = {}) {
   if (chip) meta.appendChild(chip)
   if (meta.children.length) body.appendChild(meta)
 
+  // 滞留区里的任务：可以重回当前任务 / 编辑 / 删除
+  if (options.lingering) {
+    const lingerActions = el('div', 'linger-actions')
+    const back = el('button', 'mini-btn', '重回当前任务')
+    back.type = 'button'
+    back.title = '清掉截止时间，回到当前任务列表'
+    back.addEventListener('click', async (event) => {
+      event.stopPropagation()
+      await store.saveTask({ ...task, deadline: null })
+      await reload()
+      await render()
+      await refreshNotifications()
+    })
+    const edit = el('button', 'mini-btn', '编辑')
+    edit.type = 'button'
+    edit.addEventListener('click', (event) => {
+      event.stopPropagation()
+      openEditor(task, date)
+    })
+    const del = el('button', 'mini-btn danger', '删除')
+    del.type = 'button'
+    del.addEventListener('click', async (event) => {
+      event.stopPropagation()
+      await store.deleteTask(task.id)
+      await reload()
+      await render()
+      await refreshNotifications()
+    })
+    lingerActions.append(back, edit, del)
+    body.appendChild(lingerActions)
+  }
+
   row.append(checkbox, body)
 
   if (sortable) {
@@ -333,9 +367,9 @@ function taskRow(entry, date, options = {}) {
 function section(type, entries, date, rowOptions) {
   const wrap = el('section', `group group-${type}`)
   const head = el('div', 'group-head')
-  head.append(el('span', 'group-title', TYPE_LABEL[type]), el('span', 'group-count', String(entries.length)))
+  head.append(el('span', 'group-title', GROUP_LABEL[type]), el('span', 'group-count', String(entries.length)))
   wrap.appendChild(head)
-  if (entries.length === 0) wrap.appendChild(el('div', 'empty', `没有${TYPE_LABEL[type]}任务`))
+  if (entries.length === 0) wrap.appendChild(el('div', 'empty', `没有${GROUP_LABEL[type]}任务`))
   else for (const entry of entries) wrap.appendChild(taskRow(entry, date, rowOptions))
   return wrap
 }
@@ -383,9 +417,12 @@ function renderToday() {
 
   const rowOptions = state.sortMode ? { sortable: true, onMove: (entry, delta) => moveTask(entry, delta) } : undefined
   for (const type of TASK_TYPES) view.appendChild(section(type, groups[type], state.date, rowOptions))
+  // 滞留区：到点还没完成的任务（可以编辑 / 删除 / 重回当前任务）
+  view.appendChild(section(LINGER, groups[LINGER], state.date, { lingering: true }))
 
-  const total = TASK_TYPES.reduce((sum, type) => sum + groups[type].length, 0)
-  const doneCount = TASK_TYPES.reduce((sum, type) => sum + groups[type].filter((i) => i.done).length, 0)
+  const all = [...TASK_TYPES, LINGER].flatMap((type) => groups[type])
+  const total = all.length
+  const doneCount = all.filter((i) => i.done).length
   $('#today-summary').textContent =
     total === 0 ? '今天还没有任务，点右下角 ＋ 新建' : `已完成 ${doneCount} / ${total}`
 }
@@ -538,10 +575,16 @@ async function renderCalendar() {
   for (const label of ['一', '二', '三', '四', '五', '六', '日']) weekdays.appendChild(el('span', '', label))
   view.appendChild(weekdays)
 
-  // 打点：只看“这天有没有任务”，不看完成状态
+  // 打点：任务开始的那天 + 有截止时间的那天（0.11.0 起任务常驻，不能再按「活跃」打点，不然天天都有点）
   const dotted = new Set()
-  for (const key of monthDays(year, month)) {
-    if (hasAnyTask(state.tasks, {}, key, Date.now(), state.doneIds)) dotted.add(key)
+  for (const task of state.tasks) {
+    if (task.archivedAt) continue
+    if (state.doneIds?.has(task.id)) continue
+    dotted.add(taskStart(task))
+    if (task.deadline) {
+      const due = new Date(task.deadline)
+      if (!Number.isNaN(due.getTime())) dotted.add(dateKey(due))
+    }
   }
 
   const grid = el('div', 'cal-grid')
@@ -566,7 +609,7 @@ async function renderCalendar() {
   const selected = state.calendarDate
   const done = await store.doneMapFor(selected)
   const groups = projectDay(state.tasks, done, selected, Date.now(), state.doneIds)
-  const total = TASK_TYPES.reduce((sum, type) => sum + groups[type].length, 0)
+  const total = [...TASK_TYPES, LINGER].reduce((sum, type) => sum + groups[type].length, 0)
 
   const dayHead = el('div', 'group-head day-head')
   dayHead.append(
@@ -576,7 +619,10 @@ async function renderCalendar() {
   view.appendChild(dayHead)
 
   if (total === 0) view.appendChild(el('div', 'empty', '这天没有任务'))
-  else for (const type of TASK_TYPES) if (groups[type].length) view.appendChild(section(type, groups[type], selected))
+  else {
+    for (const type of TASK_TYPES) if (groups[type].length) view.appendChild(section(type, groups[type], selected))
+    if (groups[LINGER].length) view.appendChild(section(LINGER, groups[LINGER], selected, { lingering: true }))
+  }
 
   const add = el('button', 'ghost', `在 ${selected} 新建任务`)
   add.type = 'button'
@@ -776,26 +822,6 @@ async function openSummary(date) {
 
 /* ---------------- 任务编辑器 ---------------- */
 
-function syncRepeatFields() {
-  const kind = $('#repeat-kind').value
-  for (const field of $$('[data-repeat]')) field.hidden = field.dataset.repeat !== kind
-}
-
-/** 主线和日常是常挂任务：把重复、倒计时、提醒这些选项都收起来，页面更清爽。 */
-function syncTypeFields() {
-  const form = $('#task-form')
-  if (!form) return
-  const type = form.elements.type.value
-  const alwaysOn = ALWAYS_ON_TYPES.includes(type)
-
-  for (const field of $$('#task-form [data-adv]')) field.hidden = alwaysOn
-  const hint = $('#task-always-on-hint')
-  if (hint) hint.hidden = !alwaysOn
-
-  if (alwaysOn) for (const field of $$('#task-form [data-repeat]')) field.hidden = true
-  else syncRepeatFields()
-}
-
 function fillForm(task) {
   const form = $('#task-form')
   form.reset()
@@ -804,28 +830,12 @@ function fillForm(task) {
     : state.editorDate === state.date
       ? '新建任务'
       : `新建任务 · ${state.editorDate}`
-  form.elements.onceDate.value = state.editorDate
-  syncRepeatFields()
-  if (!task) {
-    syncTypeFields()
-    return
-  }
+  if (!task) return
 
   form.elements.title.value = task.title
   form.elements.type.value = task.type
-  form.elements.repeatKind.value = task.repeat.kind
   form.elements.deadline.value = task.deadline ? task.deadline.slice(0, 16) : ''
-  form.elements.strong.checked = Boolean(task.strong)
-  form.elements.leadMinutes.value = task.leadMinutes ?? ''
   form.elements.notes.value = task.notes || ''
-  if (task.repeat.kind === 'once') form.elements.onceDate.value = task.repeat.date
-  if (task.repeat.kind === 'everyN') form.elements.everyN.value = task.repeat.n
-  if (task.repeat.kind === 'weekly') {
-    for (const option of form.elements.weeklyDays.options) {
-      option.selected = task.repeat.days.includes(Number(option.value))
-    }
-  }
-  syncTypeFields()
 }
 
 function openEditor(task, date) {
@@ -835,44 +845,20 @@ function openEditor(task, date) {
   $('#task-dialog').showModal()
 }
 
+/**
+ * 0.11.0 起没有「重复」了：任务从设定的当天（state.editorDate）开始，之后一直挂在列表里。
+ * 截止时间留空 = 永远挂着；到期没完成 = 滞留区。
+ */
 function readForm() {
   const form = $('#task-form')
   const type = form.elements.type.value
   const normalizedType = TASK_TYPES.includes(type) ? type : 'main'
-  const alwaysOn = ALWAYS_ON_TYPES.includes(normalizedType)
-
-  // 常挂任务：不写重复规则明细、不要截止/提醒，避免表单收起后还残留旧值
-  if (alwaysOn) {
-    return {
-      title: form.elements.title.value.trim(),
-      type: normalizedType,
-      repeat: { kind: 'daily' },
-      deadline: null,
-      strong: false,
-      leadMinutes: null,
-      notes: form.elements.notes.value.trim(),
-    }
-  }
-
-  const kind = form.elements.repeatKind.value
-  let repeat
-  if (kind === 'once') repeat = { kind, date: form.elements.onceDate.value || state.editorDate }
-  else if (kind === 'weekly') {
-    const days = Array.from(form.elements.weeklyDays.selectedOptions).map((o) => Number(o.value))
-    repeat = { kind, days: days.length ? days : [new Date().getDay()] }
-  } else if (kind === 'everyN') {
-    repeat = { kind, n: Number(form.elements.everyN.value) || 1, anchor: state.editorDate }
-  } else repeat = { kind: 'daily' }
-
   const deadlineValue = form.elements.deadline.value
-  const leadMinutes = Number(form.elements.leadMinutes.value)
   return {
     title: form.elements.title.value.trim(),
     type: normalizedType,
-    repeat,
+    repeat: { kind: 'once', date: state.editorDate || state.date },
     deadline: deadlineValue ? new Date(deadlineValue).toISOString() : null,
-    strong: form.elements.strong.checked,
-    leadMinutes: Number.isFinite(leadMinutes) && leadMinutes > 0 ? Math.round(leadMinutes) : null,
     notes: form.elements.notes.value.trim(),
   }
 }
@@ -1763,8 +1749,6 @@ async function boot() {
   $('#busy-toggle').addEventListener('click', toggleBusy)
 
   $('#cancel-task').addEventListener('click', () => $('#task-dialog').close())
-  $('#repeat-kind').addEventListener('change', syncRepeatFields)
-  $('#task-type').addEventListener('change', syncTypeFields)
 
   $('#summary-later').addEventListener('click', () => $('#summary-dialog').close())
   $('#summary-form').addEventListener('submit', async (event) => {
@@ -1808,7 +1792,7 @@ async function boot() {
     const data = readForm()
     if (!data.title) return
     const task = state.editing
-      ? { ...state.editing, ...data }
+      ? { ...state.editing, ...data, repeat: state.editing.repeat || data.repeat }
       : { ...data, id: crypto.randomUUID(), createdAt: new Date().toISOString(), order: nextOrderFor(data.type) }
     await store.saveTask(task)
     $('#task-dialog').close()

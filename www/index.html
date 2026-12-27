@@ -6,7 +6,7 @@
     <title>LY App</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#0f1115" />
-    <link rel="stylesheet" href="./style.css?v=0.10.1" />
+    <link rel="stylesheet" href="./style.css?v=0.11.0" />
   </head>
   <body>
     <header class="topbar">
@@ -63,57 +63,12 @@
           </select>
         </label>
 
-        <div class="hint" id="task-always-on-hint" hidden>
-          主线 / 日常是常挂任务：每天出现在今日列表，不需要设置重复、倒计时和提醒。
-        </div>
-
-        <label class="field" data-adv="1">
-          <span>重复</span>
-          <select name="repeatKind" id="repeat-kind">
-            <option value="once">仅一次</option>
-            <option value="daily">每天（常挂）</option>
-            <option value="weekly">每周</option>
-            <option value="everyN">每 N 天</option>
-          </select>
-        </label>
-
-        <label class="field" data-repeat="once" data-adv="1">
-          <span>日期</span>
-          <input type="date" name="onceDate" />
-        </label>
-
-        <label class="field" data-repeat="weekly" data-adv="1" hidden>
-          <span>星期（可多选）</span>
-          <select name="weeklyDays" multiple size="3">
-            <option value="1">周一</option>
-            <option value="2">周二</option>
-            <option value="3">周三</option>
-            <option value="4">周四</option>
-            <option value="5">周五</option>
-            <option value="6">周六</option>
-            <option value="0">周日</option>
-          </select>
-        </label>
-
-        <label class="field" data-repeat="everyN" data-adv="1" hidden>
-          <span>间隔天数</span>
-          <input type="number" name="everyN" min="1" value="3" />
-        </label>
-
-        <label class="field" data-adv="1">
-          <span>截止时间（留空 = 不倒计时）</span>
+        <label class="field">
+          <span>截止时间（留空 = 一直挂在列表里）</span>
           <input type="datetime-local" name="deadline" />
         </label>
 
-        <label class="field" data-adv="1">
-          <span>提前提醒（分钟，留空用全局默认）</span>
-          <input type="number" name="leadMinutes" min="0" max="10080" inputmode="numeric" placeholder="15" />
-        </label>
-
-        <label class="field row" data-adv="1">
-          <span>强提醒（横幅 + 倒计时 + 震动）</span>
-          <input type="checkbox" name="strong" />
-        </label>
+        <div class="hint">到截止时间还没完成会自动进「滞留」区，可以在那里编辑、删除或重回当前任务。</div>
 
         <label class="field">
           <span>备注</span>
@@ -168,6 +123,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="./app.js?v=0.10.1"></script>
+    <script type="module" src="./app.js?v=0.11.0"></script>
   </body>
 </html>
