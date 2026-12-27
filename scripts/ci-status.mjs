@@ -331,12 +331,24 @@ for (;;) {
 
 /* 循环结束：success=true 或 run.completed */
 
-// 从 latest.yml 成功分支 break 时 run 可能还是旧快照（updated_at 没刷新）→ 再拉一次
+// 从 latest.yml 成功分支 break 时，GitHub API 的 run 状态可能还没落定（晚几十秒）→ 小等一下
 try {
   const fresh = await findRun(sha)
   if (fresh) run = fresh
 } catch {
   /* 拿不到就用现有快照 */
+}
+if (success && run && run.status !== 'completed') {
+  for (let i = 0; i < 8; i += 1) {
+    await sleep(5000)
+    try {
+      const fresh = await findRun(sha)
+      if (fresh) run = fresh
+      if (run?.status === 'completed') break
+    } catch {
+      break
+    }
+  }
 }
 
 if (!success) {
@@ -356,7 +368,9 @@ if (!success) {
 
 if (run) {
   const duration =
-    run.updated_at && run.run_started_at ? fmtDur(new Date(run.updated_at) - new Date(run.run_started_at)) : ''
+    run.status === 'completed' && run.updated_at && run.run_started_at
+      ? fmtDur(new Date(run.updated_at) - new Date(run.run_started_at))
+      : ''
   console.log(`\nrun #${run.run_number} 成功${duration ? `（${duration}）` : ''} ${run.html_url}`)
 }
 
