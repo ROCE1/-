@@ -9,7 +9,7 @@
  * 路数（2026-12-27 实测，别走直连）：
  *   - github.com / raw.githubusercontent.com 直连不通（超时 / reset）
  *   - api.github.com 通，匿名 60 次/小时 → 查 run 状态，省着用（每 45 秒才查一次）
- *     （ETag 条件请求会带上，但实测 304 也照样扣额度，别指望它省）
+ *     （不带 If-None-Match：实测 304 也扣额度，而且 jobs 接口 304 会给旧 body）
  *   - gh-proxy.com 通但会缓存 → latest.yml 必须加 ?t= 时间戳，否则一直看到旧版本
  *   - cdn.jsdelivr.net 通 → 读 ci-logs 分支的 ci-failure.log
  *
@@ -19,15 +19,11 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 
 const OWNER = 'ROCE1'
 const REPO = '-'
 const API = 'https://api.github.com'
 const MIRROR = 'https://gh-proxy.com/'
-const STATE_FILE = path.join(os.tmpdir(), 'dsh-app-ci-status-cache.json')
 const TIMEOUT_MS = 25000
 
 const args = process.argv.slice(2)
@@ -89,20 +85,6 @@ function latestTag() {
 const GH_HEADERS = { 'User-Agent': 'dsh-app-ci-status', Accept: 'application/vnd.github+json' }
 if (process.env.GITHUB_TOKEN) GH_HEADERS.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
 
-let cache = {}
-try {
-  cache = JSON.parse(readFileSync(STATE_FILE, 'utf8'))
-} catch {
-  /* 没缓存就没缓存 */
-}
-function saveCache() {
-  try {
-    writeFileSync(STATE_FILE, JSON.stringify(cache))
-  } catch {
-    /* 写不了缓存不影响查询 */
-  }
-}
-
 class ApiError extends Error {
   constructor(status, message) {
     super(message)
@@ -111,26 +93,20 @@ class ApiError extends Error {
 }
 
 async function api(url) {
-  const hit = cache[url]
-  const headers = { ...GH_HEADERS }
-  if (hit?.etag) headers['If-None-Match'] = hit.etag
+  // 不带 If-None-Match：实测 304 也扣额度，而且 GitHub 的 jobs 接口 304 时会把旧 body 给回来
+  //（步骤状态已经变了还返回旧快照 → 误报「没进展」）。每次都拿新的。
   let res
   try {
-    res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    res = await fetch(url, { headers: GH_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch (error) {
     throw new ApiError(0, `连不上 api.github.com：${error.message}`)
   }
-  if (res.status === 304) return hit.json
   if (res.status === 403 || res.status === 429) {
     const body = await res.text().catch(() => '')
     throw new ApiError(res.status, `GitHub API ${res.status}（多半是匿名限额 60 次/小时用完了）：${body.slice(0, 160)}`)
   }
   if (!res.ok) throw new ApiError(res.status, `GitHub API ${res.status}`)
-  const json = await res.json()
-  const etag = res.headers.get('etag')
-  if (etag) cache[url] = { etag, json }
-  saveCache()
-  return json
+  return res.json()
 }
 
 async function rateLimit() {
@@ -283,7 +259,20 @@ for (;;) {
         if (!WAIT) process.exit(1)
       } else {
         run = found
-        const sig = `${found.status}|${found.conclusion || ''}|${found.updated_at}`
+        // 进度签名：run.updated_at 在 steps 变化时不一定更新（实测停在初始值），
+        // 所以把 job 的步骤状态也算进去，否则会拿旧快照误报「没进展」
+        let steps = []
+        if (found.status !== 'completed') {
+          try {
+            const fresh = await findJob(found.id)
+            if (fresh) job = fresh
+          } catch {
+            /* 步骤明细拿不到不影响主状态 */
+          }
+          steps = job?.steps || []
+        }
+        const stepSig = steps.map((s) => `${s.name}:${s.status}:${s.conclusion || ''}`).join('|')
+        const sig = `${found.status}|${found.conclusion || ''}|${found.updated_at}|${stepSig}`
         if (sig !== lastSig) {
           lastSig = sig
           lastChangeAt = Date.now()
@@ -292,16 +281,9 @@ for (;;) {
               found.status !== 'completed' && job ? ' — ' + describeStep(job) : ''
             }`,
           )
-          if (found.status !== 'completed') {
-            try {
-              job = await findJob(found.id)
-              if (job && printedStepsFor !== found.id) {
-                printedStepsFor = found.id
-                printStepList(job)
-              }
-            } catch {
-              /* 步骤明细拿不到不影响主状态 */
-            }
+          if (found.status !== 'completed' && printedStepsFor !== found.id) {
+            printedStepsFor = found.id
+            printStepList(job)
           }
         } else if (!WAIT) {
           console.log(`[${nowLabel}] run #${found.run_number} ${found.status}${found.conclusion ? ' / ' + found.conclusion : ''}`)
@@ -327,9 +309,11 @@ for (;;) {
   }
 
   if (Date.now() - lastChangeAt > STALL_SEC * 1000) {
-    if (run && (!job || !(job.steps || []).some((s) => s.status === 'in_progress' || s.status === 'queued'))) {
+    // 报告前再拉一次最新步骤，别拿旧快照说话
+    if (run) {
       try {
-        job = await findJob(run.id)
+        const fresh = await findJob(run.id)
+        if (fresh) job = fresh
       } catch {
         /* 忽略 */
       }
@@ -347,12 +331,12 @@ for (;;) {
 
 /* 循环结束：success=true 或 run.completed */
 
-if (!run) {
-  try {
-    run = await findRun(sha)
-  } catch {
-    /* 拿不到 run 就用 manifest 的结果 */
-  }
+// 从 latest.yml 成功分支 break 时 run 可能还是旧快照（updated_at 没刷新）→ 再拉一次
+try {
+  const fresh = await findRun(sha)
+  if (fresh) run = fresh
+} catch {
+  /* 拿不到就用现有快照 */
 }
 
 if (!success) {

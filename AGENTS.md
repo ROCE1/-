@@ -143,7 +143,9 @@ core.sshCommand  ssh -i D:/dev/.ssh/id_ed25519_dshapp -o IdentitiesOnly=yes -o U
 - `github.com` 443 超时、`raw.githubusercontent.com` reset → **直连不通**。
   系统里 `127.0.0.1:7890` 的代理地址还在，但 ProxyEnable=0、端口没监听（12/25 那次能连多半是代理开着）。
 - `api.github.com` 通，匿名 60 次/小时 → 查 run 状态只能省着用。**实测 304 也照样扣额度**
-  （文档说 conditional 不计，实测 remain 45→44），不要靠 ETag 省。
+  （文档说 conditional 不计，实测 remain 45→44），不要靠 ETag 省；而且 **jobs 接口 304 会把旧 body 给回来**
+  （步骤已经变了还返回旧快照 → 会误报「没进展」）。`ci-status.mjs` 已经不带 If-None-Match，每次都拿新的。
+  另外 `run.updated_at` 在 steps 变化时不一定更新 → 进度签名要把 job 的步骤状态算进去。
 - `gh-proxy.com` 通但会缓存：拿 latest.yml **必须带 `?t=时间戳`**，否则会一直看到旧版本。
 - `cdn.jsdelivr.net` 通：读 ci-logs 分支的 raw 文件（`…/gh/ROCE1/-@ci-logs/ci-failure.log`）。
 
